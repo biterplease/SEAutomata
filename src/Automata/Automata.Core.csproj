@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Core: pure C#, no game or VRage references, fully unit-tested.
+    The game compiles scripts, not DLLs: Automata.Mod links these sources in (compile check) and the deploy
+    scripts copy them into Data\Scripts\Automata\Core. So: C# 6 only, no NuGet packages, BCL types the mod
+    scripting whitelist allows. Input is data (DTOs, strings), never game objects.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>6</LangVersion>
+    <RootNamespace>Automata</RootNamespace>
+    <AssemblyName>Automata.Core</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>

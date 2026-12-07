@@ -5,6 +5,10 @@ VisualStudioVersion = 17.13.35931.197
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Automata", "Automata\Automata.csproj", "{B00E0545-3323-40E4-9BF3-8F75DCD81A57}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Automata.Core", "src\Automata\Automata.Core.csproj", "{66AEF75B-3127-4CAA-84CF-8895DE6AA1FC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Automata.Tests", "tests\Automata.Tests\Automata.Tests.csproj", "{3EC0A504-F805-45F4-BD76-8E1F036284C0}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -23,6 +27,14 @@ Global
 		{878F8672-DE39-4DDE-8919-EF447472BDB5}.Debug|x64.Build.0 = Debug|Any CPU
 		{878F8672-DE39-4DDE-8919-EF447472BDB5}.Release|x64.ActiveCfg = Release|Any CPU
 		{878F8672-DE39-4DDE-8919-EF447472BDB5}.Release|x64.Build.0 = Release|Any CPU
+		{66AEF75B-3127-4CAA-84CF-8895DE6AA1FC}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{66AEF75B-3127-4CAA-84CF-8895DE6AA1FC}.Debug|x64.Build.0 = Debug|Any CPU
+		{66AEF75B-3127-4CAA-84CF-8895DE6AA1FC}.Release|x64.ActiveCfg = Release|Any CPU
+		{66AEF75B-3127-4CAA-84CF-8895DE6AA1FC}.Release|x64.Build.0 = Release|Any CPU
+		{3EC0A504-F805-45F4-BD76-8E1F036284C0}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{3EC0A504-F805-45F4-BD76-8E1F036284C0}.Debug|x64.Build.0 = Debug|Any CPU
+		{3EC0A504-F805-45F4-BD76-8E1F036284C0}.Release|x64.ActiveCfg = Release|Any CPU
+		{3EC0A504-F805-45F4-BD76-8E1F036284C0}.Release|x64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
