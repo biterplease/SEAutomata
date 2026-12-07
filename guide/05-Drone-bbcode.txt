@@ -2,7 +2,7 @@
 
 [h2]Behavior profiles[/h2]
 
-The behaviuor profile tells Orchestrators what this drone [i]prefers[/i] to do. A drone still bids on any job its equipment allows, but drones with a matching profile always win over the others.
+The behavior profile tells Orchestrators what this drone [i]prefers[/i] to do. A drone still bids on any job its equipment allows, but drones with a matching profile always win over the others.
 
 [table]
 [tr][th]Profile[/th][th]Preferred jobs[/th][th]Notes[/th][/tr]
@@ -70,7 +70,7 @@ The operation mode can only be changed while the drone's AI is off.
 
 [list]
 [*]In Planetary Gravity: drones fly like a quadcopter drone, by using only the downward thrust and its gyros to adjust its heading. It still uses other thrusters to course-correct if its vectors misalign.
-[*]In Space: The drone will choose the face with highest thrust, accelerate to max speed, then glide. It will turn to face the same highest-thrust group in the direction of travel (to decelerate), and burn down to a full stop when at the destination. It would use its other thruster groups to adjust evctor misalignments.
+[*]In Space: The drone will choose the face with highest thrust, accelerate to max speed, then glide. It will turn to face the same highest-thrust group in the direction of travel (to decelerate), and burn down to a full stop when at the destination. It would use its other thruster groups to adjust vector misalignments.
 [/list]
 
 [h2]Flight lanes[/h2]
@@ -78,3 +78,58 @@ The operation mode can only be changed while the drone's AI is off.
 Drones managed by an Orchestrator fly in lanes, like air corridors.
 
 See the [url=./6-Orchestrator.md#flight-lanes]Orchestrator: Flight Lanes[/url] for more details.
+
+[h2]Pathfinding[/h2]
+
+The drone interacts with the mod's pathfinder, in order to navigate to where it needs to be.
+
+This happenes in a "fall forward" manner, where it tries the simplest form of navigation first, and if it fails, it increases the complexity of the method, until it succeeds:
+
+[olist]
+[*]Known paths are recorded by the pathfinder, and are found immediately if they have been successful. If no known path succeeds, then the following happens:
+[*]If direct pathfinding: a line from where the drone is to where it wants to be
+[*]Reposition: reposition to one of: left, right, up, up-left, up-right, retry.
+[*]Once retries are exhausted, a "proper pathfinding" method takes over, and finds a route for the drone.
+[*]Once a route is found and is successfully flown, it gets recorded, and re-used in step 1.
+[/olist]
+
+Initial pathfinding comes at a cost, but that cost gets reduced significantly once the routes are recorded.
+
+Recorded routes are saved with the world save, so they get reloaded when the server restarts.
+
+Routes are also separated by Faction, and Player, preventing other players from accessing your own routes.
+
+[h2]Custom routes[/h2]
+
+The drone will fly the route you entered, and this route will always be preferred by your drones or your faction's drones.
+
+Custom routes can be visualized in the Orchestrator.
+
+If you would prefer to define your own routes, you can do it in 2 ways:
+
+[h3]Manually flying the route[/h3]
+
+[olist]
+[*]Disable drone AI "Enable AI => OFF"
+[*]Set the drone to "Managed by player"
+[/olist]
+
+The drone controller is a remote control. Put a passenger seat on the drone, control it, and use toolbar actions to start recording, and stop recording the route.
+
+After you're done flying it, you can go to the drone's DEBUG section, and visualize it, or edit it.
+
+Once you're done with the route, commit it so it stays saved.
+
+[h3]Adding waypoints manually[/h3]
+
+[olist]
+[*]Disable drone AI "Enable AI => OFF"
+[*]Set the drone to "Managed by player"
+[*]Enable drone AI "Enable AI => ON"
+[*]In the drone controller terminal, scroll down to "DEBUG" section
+[*]Check the box to display the debug options
+[*]Under "Custom nav", enter the waypoints you want for your route, in order.
+[*](Optional) You can set the orientation you want the drone to have to each waypoint, by adding a second GPS point under "Orient From". The drone will orient itself along the vector traced from "Orient from" to "Target".
+[*](Optional) With all waypoints entered, press Navigate to see the drone fly it.
+[*]Pres "Commit" to save the route.
+[/olist]

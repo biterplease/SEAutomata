@@ -47,7 +47,6 @@ namespace Automata.Config
         public MessageQueueConfig MessageQueue { get; private set; }
         public LoggingConfig Logging { get; private set; }
         public OrchestratorBlockConfig OrchestratorServerSettings { get; private set; }
-        public LogisticsComputerConfig LogisticsComputer { get; private set; }
         public ConstructionComputerConfig ConstructionComputer { get; private set; }
         public MiningConfig Mining { get; private set; }
 
@@ -59,31 +58,9 @@ namespace Automata.Config
             OrchestratorServerSettings = new OrchestratorBlockConfig();
             MessageQueue = new MessageQueueConfig();
             Logging = new LoggingConfig();
-            LogisticsComputer = new LogisticsComputerConfig();
             ConstructionComputer = new ConstructionComputerConfig();
             Mining = new MiningConfig();
         }
-
-        public class LogisticsComputerConfig
-        {
-            /// <summary>
-            /// If disabled, logistics will not be available, and the only operation mode available
-            /// will be ProvideForConstruction.
-            /// </summary>
-            public bool AllowLogistics { get; internal set; } = true;
-            public bool AllowNetworkPush { get; internal set; } = true;
-            public bool AllowNetworkRequests { get; internal set; } = true;
-            /// <summary>
-            /// If push is enabled, minimum allowed value for block. Default 10s.
-            /// </summary>
-            public int MinPushFrequencyTicks { get; internal set; } = 600;
-            /// <summary>
-            /// If push is enabled, maximum allowed value for block. Default 30 min.
-            /// </summary>
-            public int MaxPushFrequencyTicks { get; internal set; } = TimeUtil.TimeSpanToTick(new TimeSpan(0, 30, 0)); // 30 minutes
-        }
-
-
 
         public class DroneControllerBlockConfig
         {
@@ -95,10 +72,6 @@ namespace Automata.Config
             /// Full rescan of the drone's blocks (seconds). Adding / removing blocks triggers a rescan anyway.
             /// </summary>
             public uint ComponentCheckIntervalMinSeconds {get; internal set;} = 600;
-            /// <summary>
-            /// How often a drone's connector / beacon list may refresh on its own (seconds). Lists are cached per drone.
-            /// </summary>
-            public int ConnectorScanIntervalSeconds { get; internal set; } = 60;
             /// <summary>
             /// A job task fails after this many seconds (navigation: this long without getting closer). Any mode.
             /// </summary>
@@ -113,31 +86,6 @@ namespace Automata.Config
             /// Sent to clients (they draw); they use the default until the server has answered.
             /// </summary>
             public int DebugDrawTimeoutSeconds { get; internal set; } = 600;
-            /// <summary>
-            /// Automatic refresh only runs if the drone moved at least this far since the last scan (metres)...
-            /// </summary>
-            public double ConnectorScanMinMoveMeters { get; internal set; } = 250;
-            /// <summary>
-            /// ...or the list is older than this (seconds), to pick up newly built connectors.
-            /// </summary>
-            public int ConnectorScanMaxAgeSeconds { get; internal set; } = 600;
-            /// <summary>
-            /// Minimum time between player-initiated scans ("Scan" button), per drone (seconds).
-            /// </summary>
-            public int ConnectorManualScanIntervalSeconds { get; internal set; } = 60;
-            /// <summary>
-            /// Scan radius around the drone controller for the automatic list (metres). Only the drone owner's and
-            /// the owner's faction's connectors and beacons are ever listed.
-            /// </summary>
-            public double ConnectorScanRadius { get; internal set; } = 1000;
-            /// <summary>
-            /// "Add by name" search radius, and the furthest a selected home connector / anchor may be (metres).
-            /// </summary>
-            public double ConnectorNameSearchRadius { get; internal set; } = 15000;
-            /// <summary>
-            /// Minimum time between "Add by name" searches, per drone (seconds).
-            /// </summary>
-            public int ConnectorNameSearchIntervalSeconds { get; internal set; } = 10;
         }
 
         public class ConstructionComputerConfig{
@@ -307,15 +255,12 @@ namespace Automata.Config
             // Parse Pathfinding section
             Pathfinding.maxRepositionAttempts = Math.Max(1, ini.Get("Pathfinding", "MaxRepositionAttempts").ToInt32(Pathfinding.maxRepositionAttempts));
             Pathfinding.maxPathNodes = Math.Max(100, ini.Get("Pathfinding", "MaxPathNodes").ToInt32(Pathfinding.maxPathNodes));
-            var maxPathfindingMs = Math.Max(10, ini.Get("Pathfinding", "MaxPathfindingTimeMs").ToInt32(50));
-            Pathfinding.maxPathfindingTime = TimeSpan.FromMilliseconds(maxPathfindingMs);
             Pathfinding.requireSensorsForPathfinding = ini.Get("Pathfinding", "RequireSensorsForPathfinding").ToBoolean(Pathfinding.requireSensorsForPathfinding);
             Pathfinding.requireCamerasForPathfinding = ini.Get("Pathfinding", "RequireCamerasForPathfinding").ToBoolean(Pathfinding.requireCamerasForPathfinding);
             Pathfinding.maxSimulatedCameraRaycastMeters = (float)MathHelper.Clamp(ini.Get("Pathfinding", "CameraRange").ToDouble(Pathfinding.maxSimulatedCameraRaycastMeters), 10.0, 5000.0);
             Pathfinding.SimulatedSensorRange = MathHelper.Clamp(ini.Get("Pathfinding", "SimulatedSensorRange").ToDouble(Pathfinding.SimulatedSensorRange), 1.0, 500.0);
             Pathfinding.RaysPerTick = MathHelper.Clamp(ini.Get("Pathfinding", "RaysPerTick").ToInt32(Pathfinding.RaysPerTick), 5, 1000);
             Pathfinding.ArcMinDistance = MathHelper.Clamp(ini.Get("Pathfinding", "ArcMinDistance").ToDouble(Pathfinding.ArcMinDistance), 50.0, 100000.0);
-            Pathfinding.CruiseAltitude = MathHelper.Clamp(ini.Get("Pathfinding", "CruiseAltitude").ToDouble(Pathfinding.CruiseAltitude), 0.0, 1000.0);
             Pathfinding.PathMemoryMaxNodes = MathHelper.Clamp(ini.Get("Pathfinding", "PathMemoryMaxNodes").ToInt32(Pathfinding.PathMemoryMaxNodes), 100, 100000);
             Pathfinding.PathMemoryMaxAgeHours = MathHelper.Clamp(ini.Get("Pathfinding", "PathMemoryMaxAgeHours").ToDouble(Pathfinding.PathMemoryMaxAgeHours), 1.0, 8760.0);
             Pathfinding.AllowLazyTheta = ini.Get("Pathfinding", "AllowLazyTheta").ToBoolean(Pathfinding.AllowLazyTheta);
@@ -336,13 +281,6 @@ namespace Automata.Config
             Drone.TaskTimeoutSeconds = MathHelper.Clamp(ini.Get("Drone", "TaskTimeoutSeconds").ToInt32(Drone.TaskTimeoutSeconds), 10, 600);
             Drone.CombatMaxDetectionRange = MathHelper.Clamp(ini.Get("Drone", "CombatMaxDetectionRange").ToInt32(Drone.CombatMaxDetectionRange), 100, 50000);
             Drone.DebugDrawTimeoutSeconds = MathHelper.Clamp(ini.Get("Drone", "DebugDrawTimeoutSeconds").ToInt32(Drone.DebugDrawTimeoutSeconds), 10, 3600);
-            Drone.ConnectorScanIntervalSeconds = MathHelper.Clamp(ini.Get("Drone", "ConnectorScanIntervalSeconds").ToInt32(Drone.ConnectorScanIntervalSeconds), 10, 86400);
-            Drone.ConnectorScanMinMoveMeters = MathHelper.Clamp(ini.Get("Drone", "ConnectorScanMinMoveMeters").ToDouble(Drone.ConnectorScanMinMoveMeters), 0.0, 10000.0);
-            Drone.ConnectorScanMaxAgeSeconds = MathHelper.Clamp(ini.Get("Drone", "ConnectorScanMaxAgeSeconds").ToInt32(Drone.ConnectorScanMaxAgeSeconds), 60, 86400);
-            Drone.ConnectorManualScanIntervalSeconds = MathHelper.Clamp(ini.Get("Drone", "ConnectorManualScanIntervalSeconds").ToInt32(Drone.ConnectorManualScanIntervalSeconds), 5, 3600);
-            Drone.ConnectorScanRadius = MathHelper.Clamp(ini.Get("Drone", "ConnectorScanRadius").ToDouble(Drone.ConnectorScanRadius), 100.0, 5000.0);
-            Drone.ConnectorNameSearchRadius = MathHelper.Clamp(ini.Get("Drone", "ConnectorNameSearchRadius").ToDouble(Drone.ConnectorNameSearchRadius), Drone.ConnectorScanRadius, 50000.0);
-            Drone.ConnectorNameSearchIntervalSeconds = MathHelper.Clamp(ini.Get("Drone", "ConnectorNameSearchIntervalSeconds").ToInt32(Drone.ConnectorNameSearchIntervalSeconds), 1, 3600);
 
             // Parse ConstructionComputer section (stand-alone drone construction)
             ConstructionComputer.DroneMaxJobsPerScan = MathHelper.Clamp(ini.Get("ConstructionComputer", "DroneMaxJobsPerScan").ToInt32(ConstructionComputer.DroneMaxJobsPerScan), 1, 1000);
@@ -367,13 +305,6 @@ namespace Automata.Config
             // Parse MessageQueue section
             MessageQueue.messageRetentionTicks = Math.Max(600, ini.Get("MessageQueue", "MessageRetentionTicks").ToInt32(MessageQueue.messageRetentionTicks));
             MessageQueue.messageCleanupIntervalTicks = Math.Max(60, ini.Get("MessageQueue", "MessageCleanupIntervalTicks").ToInt32(MessageQueue.messageCleanupIntervalTicks));
-
-            // Parse LogisticsComputer section
-            LogisticsComputer.AllowLogistics = ini.Get("LogisticsComputer", "AllowLogistics").ToBoolean(LogisticsComputer.AllowLogistics);
-            LogisticsComputer.AllowNetworkPush = ini.Get("LogisticsComputer", "AllowNetworkPush").ToBoolean(LogisticsComputer.AllowNetworkPush);
-            LogisticsComputer.AllowNetworkRequests = ini.Get("LogisticsComputer", "AllowNetworkRequests").ToBoolean(LogisticsComputer.AllowNetworkRequests);
-            LogisticsComputer.MinPushFrequencyTicks = Math.Max(60, ini.Get("LogisticsComputer", "MinPushFrequencyTicks").ToInt32(LogisticsComputer.MinPushFrequencyTicks));
-            LogisticsComputer.MaxPushFrequencyTicks = Math.Max(LogisticsComputer.MinPushFrequencyTicks, ini.Get("LogisticsComputer", "MaxPushFrequencyTicks").ToInt32(LogisticsComputer.MaxPushFrequencyTicks));
 
             // Parse Logging section
             Logging.LogLevel = ParseLogLevel(ini.Get("Logging", "LogLevel").ToString("Info|Debug|Warning|Error"));

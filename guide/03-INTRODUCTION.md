@@ -75,3 +75,14 @@ Alternative setup:
 - TAG your combat drones with your designator drone
 - ENGAGE the target
 
+### 5. Dedicated drone in a work area
+
+Drones have a Local Job Radius settings (under the Jobs section), that works in conjuction with the Home Connector. Together, they define how far this particular drone is willing to go for a job. It's very dependent on their behavior profile, as weld jobs tend to be local to where the Construction Computer is, and mining happens where the ore is.
+
+Drones with smaller Local Job Radius, that are able to do the job, will have a high preference to be picked for Jobs in their viccinity. 
+It may still not be able to take the job, if its busy, recharging, or simply much worse for the job than another drone.
+Some examples:
+
+**Harvester** drones with its home within 100m of the farm plots, and LocalJobRadius <= 100, will always be picked to harvest those farm plots. The drone will never leave the area.
+
+If you have 5 disconnected bases, a **Cargo Drone** that has a radius just small enough to cover 2 base, but not large enough to cover all 5, would almost always be picked to move cargo between the bases it has access to.

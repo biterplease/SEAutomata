@@ -170,15 +170,16 @@ namespace Automata.Drone
         private bool SetBehaviour(IMyTerminalBlock b, bool on)
         {
             if (b == null || b.Closed) return !on;
-            var p = b.GetProperty(AI_BEHAVIOUR_PROPERTY);
-            var pb = p != null ? p.AsBool() : null;
-            if (pb == null)
+            var tp = b.GetProperty(AI_BEHAVIOUR_PROPERTY);
+            var boolTp = tp != null ? tp.AsBool() : null;
+            if (boolTp == null)
             {
                 if (Log.DebugEnabled) Log.Debug("Drone {0}: combat: {1} has no '{2}' property", Entity.EntityId, b.CustomName, AI_BEHAVIOUR_PROPERTY);
                 return !on;
             }
-            if (pb.GetValue(b) != on) pb.SetValue(b, on);
-            return pb.GetValue(b) == on;
+            if (boolTp.GetValue(b) != on)
+                boolTp.SetValue(b, on);
+            return boolTp.GetValue(b) == on;
         }
 
         // Off: Offensive first (it needs the Flight block), then Flight; the Defensive behaviour stays off in this mode

@@ -1,67 +1,50 @@
 
 ## Server settings
 
-Server admins can tune the mod in **Automata.ini**, in the mod's own folder (for a Workshop install, the mod's folder under `steamapps\workshop\content\244850\`, or the dedicated server's `content` folder). Keep a copy of your edited file: a Workshop update replaces it.
+Server admins can tune the mod in its ini files, in the mod's own folder (for a Workshop install, the mod's folder under `steamapps\workshop\content\244850\`, or the dedicated server's `content` folder). Keep a copy of your edited file: a Workshop update replaces it.
 
-- Only the server reads the file, once, when the world loads. Restart the world after editing it.
-- Times in **ticks** are game frames: 60 ticks = 1 second.
+- **Automata.server.ini**: read by dedicated servers. Same settings as Automata.ini, with tighter pathfinding limits (shorter searches, fewer remembered routes). A dedicated server without it reads Automata.ini.
+- **Automata.ini**: read in single player and when a player hosts the game. The defaults below are this file's.
 - Values outside the allowed range are clamped to it. Missing or unreadable values use the default.
-- When the world loads, the chat says "Server configuration loaded successfully", or "No config file found, using defaults".
-- Settings marked *Not used yet* are read (or reserved) but don't change anything in this version.
 
 ### [Pathfinding]
 
 How drones plan their routes and see obstacles. These are the main CPU settings for flying.
 
+A route is planned in stages, each tried when the ones before it find no way: the player's custom routes, a straight line (with a few detours), the route memory, the block lattice (inside a static grid), Lazy Theta* (on worker threads), the asteroid lattice, and last a reposition. A plan that fails at the full clearance is tried again with less room, down to 0.1 m.
+
 | Setting | Default | What it does |
 | --- | --- | --- |
-| AllowLazyTheta | true | Route planner stage 3: when the straight line (with a few detours) and the route memory find no way, a Lazy Theta* search looks for one around the obstacle (out of asteroid pockets and caves, through cluttered bases). Off: those routes fail and the drone repositions. (Replaces AllowAStar, which is no longer read.) |
-| ThetaSearchRadius | 300 | Metres the search covers around the stretch that failed (50 to 2000). Further goals are searched for part of the way. |
-| ThetaMaxExpansions | 3000 | Most cells one search looks at (100 to 100000). |
-| ThetaMaxMs | 15 | Most milliseconds one search may take (1 to 500). |
-| PathSearchWorkers | 2 | Lazy Theta* searches run on this many worker threads (0 to 8; 0 = on the main thread, as before). |
-| PathSearchMaxMs | 50 | Most milliseconds one worker search may take (1 to 1000). |
-| PathWarmUp | true | Prepare the obstacle data of busy areas (bases with Automata blocks, projector surroundings, construction fields) ahead of the first route there. |
-| StraightMaxMs | 10 | Most milliseconds the straight-line stage (detours) may take before the later stages take over (0 to 1000; 0 = no limit). |
-| MemoryMaxMs | 10 | Most milliseconds the route-memory stage may take (0 to 1000; 0 = no limit). |
-| UsePathMemory | true | Route planner stage 2: the server remembers where drones have flown (shared by all drones, saved with the world) and plans through those known-free ways when the straight line fails. |
-| PathMemoryMaxNodes | 4000 | Most remembered points (100 to 100000); the least recently used are forgotten first. |
-| PathMemoryMaxAgeHours | 24 | Hours a remembered way may go unused before it is forgotten (1 to 8760). |
-| FlightLaneExpirationMinutes | 240 | Minutes a flight lane may go unused before it is dropped (5 to 525600). Lanes are always on. |
-| UsePlanetAwarePathfinding | true | On planets, long routes follow the planet's curve and climb over terrain. Off: straight lines, which can run into hills and mountains. |
-| MaxRepositionAttempts | 10 | How many detours one route may take around obstacles, and how many times a drone re-plans a blocked route before the task fails. |
-| MinAltitudeBuffer | 20 | Metres kept above the highest terrain when a route climbs over a hill (the drone's own **Min altitude** is used when higher). 0 to 1000. |
-| MaxPathNodes | 1000 | Most points in one route (at least 100). Very long planet routes use wider steps to stay within it. |
-| MaxPathfindingTimeMs | 50 | *Not used yet.* |
-| RequireCamerasForPathfinding | true | On: drones only see far-off obstacles through working, switched-on cameras, each looking along its facing from where it is mounted (six cameras cover every direction). Off: every drone sees as if it had one camera on the front of its hull, looking forward. |
-| RequireSensorsForPathfinding | true | On: drones only see close obstacles within range of a working, switched-on sensor block, around where that sensor is mounted (the sensor's own range settings don't matter): a long ship with one sensor at an end only senses around that end. Drones without one get a warning in their header. Off: every drone senses that range all around its hull. |
+| MaxRepositionAttempts | 15 | How many detours one route may take around obstacles, and how many times a drone re-plans a blocked route before the task fails. |
+| AllowLazyTheta | true | The Lazy Theta* stage: when the earlier stages find no way, a search looks for one around the obstacle (out of asteroid pockets and caves, through cluttered bases). Off: those routes fail and the drone repositions. |
+| ThetaSearchRadius | 600 | Metres the search covers around the stretch that failed (50 to 2000). Further goals are searched for part of the way. |
+| ThetaMaxExpansions | 6000 | Most cells one search on the main thread looks at (100 to 100000). A worker search looks at as many cells per millisecond, for up to PathSearchMaxMs. |
+| ThetaMaxMs | 20 | Most milliseconds one search on the main thread may take (1 to 500). |
+| PathSearchWorkers | 2 | Lazy Theta* searches run on this many worker threads (0 to 8; 0 = on the main thread). The drone waits for the answer ("Pending"). |
+| PathSearchMaxMs | 100 | Most milliseconds one worker search may take (1 to 1000). Worker time doesn't affect simulation speed. |
+| StraightMaxMs | 40 | Most milliseconds the straight-line stage (detours) may take before the later stages take over (0 to 1000; 0 = no limit). |
+| MemoryMaxMs | 40 | Most milliseconds the route-memory stage may take (0 to 1000; 0 = no limit). |
+| RealShapeConfirm | true | A static grid's blocks count by their real shape (a railing, a half block, a window, an open door) instead of their whole cell: drones fit through gaps narrower than a cell. Each kind of block is measured once with rays and remembered. Off (also when the setting is missing from the file): every block is its whole cell, which is cheaper. |
+| LatticeSearch | true | The block lattice stage: inside a static grid (a tunnel, a maze, a hangar), a search on the grid's own block lattice that turns the drone to fit. Off: such routes are left to Lazy Theta*, which sees cell boxes only. |
+| LatticeMaxMs | 40 | Most milliseconds one lattice search may take (1 to 500). The work is also spread over ticks, a few milliseconds each. |
+| MaxPathNodes | 2000 | Most points in one route (at least 100). Very long planet routes use wider steps to stay within it. |
+| RequireCamerasForPathfinding | true | On: drones only see far-off obstacles through working, switched-on cameras, each looking along its facing from where it is mounted (six cameras cover every direction). Turn off if your server doesn't allow cameras. Off: every drone sees as if it had one camera on the front of its hull, looking forward. |
+| RequireSensorsForPathfinding | true | On: drones only see close obstacles within range of a working, switched-on sensor block, around where that sensor is mounted (the sensor's own range settings don't matter): a long ship with one sensor at an end only senses around that end. Turn off if your server doesn't allow sensors. Off: every drone senses that range all around its hull. |
 | CameraRange | 1500 | How far a camera sees, in metres (10 to 5000). |
 | SimulatedSensorRange | 100 | How far a sensor sees, in metres (1 to 500). |
-| RaysPerTick | 60 | Obstacle checks per tick, shared by all drones on the server (5 to 1000). Lower uses less CPU, but drones notice obstacles later when many are flying. |
-| AllowRepathing | true | Something blocks the route: the drone plans a way around it. Off: the drone stops and the task fails. |
-| ObstacleClearance | 3 | Metres kept between the hull and obstacles when routes are checked (0 to 20). Higher is safer, but tight spaces may become unreachable. |
-| CruiseAltitude | 40 | (Not in the shipped file; add it to change it.) On planets, long flights cruise at least this many metres above the terrain: straight up after take-off, straight down to land. 0 to 1000. |
+| RaysPerTick | 120 | Obstacle checks per tick, shared by all drones on the server (5 to 1000). Lower uses less CPU, but drones notice obstacles later when many are flying. |
 | ArcMinDistance | 300 | On planets, routes longer than this (metres) follow the planet's curve (50 to 100000). |
-| ArcStep | 200 | Shortest straight piece of such a curved route, in metres (25 to 10000). |
-| ArcSag | 25 | How far a straight piece may dip below its ends, in metres (1 to 500). Bigger means fewer, longer straight pieces. |
-| DockClearance | 0.25 | Metres kept around the hull when flying in and out of hangars and docking bays (0.1 to 3). |
-| DockClearanceMin | 0.1 | Tried when no way in fits with DockClearance (tight doors). The drone then flies in at half speed (0.05 to 3). |
-| DockCorridorMaxLength | 40 | How far from a connector, in metres, the drone looks for a straight way in with room to turn (10 to 200). |
+| PathMemoryMaxNodes | 10000 | Most remembered points (100 to 100000); the least recently used are forgotten first. The route memory is shared by all drones and saved with the world. |
+| PathMemoryMaxAgeHours | 24 | Hours a remembered way may go unused before it is forgotten (1 to 8760). Custom routes recorded by players never expire. |
+| FlightLaneExpirationMinutes | 1440 | Minutes a flight lane may go unused before it is dropped (5 to 525600). Lanes are always on. |
 
 ### [Drone]
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | TaskTimeoutSeconds | 30 | The highest **Task timeout** a player can set on a drone (10 to 600). A task that stops making progress for that long fails. |
-| DebugDrawTimeoutSeconds | 3600 | The debug overlays (drone construction field and navigation targets, construction computer field, orchestrator parking area and lanes, `/automata debugdraw`) switch themselves off after this many seconds (10 to 3600). |
+| DebugDrawTimeoutSeconds | 300 | The debug overlays (drone construction field and navigation targets, construction computer field, orchestrator parking area and lanes, `/automata debugdraw`) switch themselves off after this many seconds (10 to 3600). |
 | ComponentCheckIntervalSeconds | 600 | How often a drone re-checks all of its own blocks (60 to 86400). Adding or removing blocks triggers a check anyway. |
-| ConnectorScanIntervalSeconds | 60 | How often a drone's home connector / beacon lists may refresh on their own. |
-| ConnectorScanMinMoveMeters | 250 | ...but only if the drone moved at least this far since the last refresh... |
-| ConnectorScanMaxAgeSeconds | 600 | ...or the list is older than this. |
-| ConnectorManualScanIntervalSeconds | 60 | Shortest time between two presses of **Scan** on one drone (5 to 3600). |
-| ConnectorScanRadius | 1000 | Radius of the automatic connector / beacon lists, in metres (100 to 5000). |
-| ConnectorNameSearchRadius | 15000 | Radius of **Add to list** (search by name), and the farthest a home connector or beacon may be from the drone, in metres. |
-| ConnectorNameSearchIntervalSeconds | 10 | Shortest time between two name searches on one drone. |
 | CombatMaxDetectionRange | 2000 | Enemies the AI Defensive block reports farther away than this (metres) are ignored (100 to 50000). The vanilla block sees 2000 m; raise it only for modded AI blocks. |
 
 ### [ConstructionComputer]
@@ -95,7 +78,7 @@ How drones plan their routes and see obstacles. These are the main CPU settings 
 
 ### [MessageQueue]
 
-The virtual radio network the Automata blocks talk over.
+The virtual network the Automata blocks talk over.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -109,22 +92,3 @@ The virtual radio network the Automata blocks talk over.
 | LogLevel | Error, Warning | What goes into the mod's log file: any combination of `Verbose`, `Info`, `Debug`, `Warning`, `Error`, or `Quiet` for nothing. `Debug` logs every auction, bid and drone decision: useful to find out why a drone doesn't take a job, but the file grows fast. |
 
 The log is **Automata.log**, in `%AppData%\SpaceEngineers\Storage\<mod id>.sbm_Automata\` (on a dedicated server, the same `Storage` folder of the server's instance).
-
-### [LogisticsComputer]
-
-Not in the shipped file; add the section to use it.
-
-| Setting | Default | What it does |
-| --- | --- | --- |
-| AllowLogistics | true | Off: Logistics Computers lose their **Provide for logistics**, **Push** and **Request** options, and the other work mode options are locked. |
-| AllowNetworkPush | true | Off: the **Push** option is hidden. |
-| AllowNetworkRequests | true | Off: the **Request** option is hidden. |
-| MinPushFrequencyTicks, MaxPushFrequencyTicks | | *Not used yet.* |
-
-These settings only change the terminal: computers already set to a mode keep it.
-
-### Sections not used yet
-
-- **[Session]**: UpdateInterval (and the unlisted EnableLogistics, EnableWeldTasks, EnableGrindTasks) don't change anything yet.
-- **[BlockLimits]**: block limits per player and faction are not enforced yet.
-- **[Performance]** and **[Safety]**: old settings, no longer read.

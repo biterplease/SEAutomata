@@ -6,11 +6,11 @@ The mod [i]mostly[/i] works, but there's some features that need polishing and c
 
 Automatons to make your life easier.
 
-This mod enables you to configure drones to perform tasks that are commonly performed by players.
+This mod enables you to configure drones, to perform tasks that are commonly performed by players.
 
 Logistics driven gameplay is encouraged, as you now can have a number of independent grids, that your drones will keep in sync, as configured by the Automata Computer blocks.
 
-Automata Computer blocks perform analysis, and they are your gateway to management; but a drone is required to do any "Actual work". You can give a preference for certain types of jobs, based on the Drone's Behavior Profile.
+Automata Computer blocks perform analysis, and they are your gateway to management; but a drone is required to do any "Actual work". You can give a preference for certain types of jobs, based on the Drone's [b]Behavior Profile[/b].
 
 What "actual work" means, is activities like:
 
@@ -19,7 +19,7 @@ What "actual work" means, is activities like:
 [list]
 [*][b]Cargo drone[/b]: Prefers logistics that don't involve carrying ore. Needs a standard connector.
 [*][b]Ore hauler[/b]: Prefers logistic jobs that only involve Ores or Ice. Can use both a large or a small connector.
-[*][b]Tanker (planned, not implemented)[/b]: Gas hauler, takes on jobs to move Hydrogen or Oxygen.
+[*][b]Tanker (planned)[/b]: Gas hauler, takes on jobs to move Hydrogen or Oxygen.
 [/list]
 [*][b]Mining surveys[/b]: [b]Ore Scout[/b] drones can fly an area and survey for ores. Can do "Spot checks" as well as "Area sweeps"
 [*][b]Mining[/b]: [b]Mining drones[/b] mine ores or ice. Can do "spot checks" for ore surveys.
@@ -40,7 +40,7 @@ What "actual work" means, is activities like:
 [*]The drone controller "listens" to the signal from the AI defensive, when it detects an enemy.
 [*]The drone controller then hands control over to the AI Flight, AI Offensive, and AI Defensive, to take over.
 [*]Once no more targets are detected, or a signal to flee is received from the AI Defensive, the drone will leave combat
-[*](Planned, not implemented) Combat formations: Your combat drones will follow formation to the target's location.
+[*](Planned) Combat formations: Your combat drones will follow formation to the target's location.
 [/list]
 [/list]
 
@@ -52,7 +52,7 @@ For a drone to be able to navigate, it needs:
 [*]Camera: to see obstacles far away, in the direction the camera is pointing
 [*]Sensor: to "sense" obstacles nearby, all around.
 [*]Antenna: to communicate with the computer blocks
-[*]Tools appropiate for the job, i.e. Mining drone needs drills, a Welder drone needs (gasp!) a welder
+[*]Tools appropriate for the job, i.e. Mining drone needs drills, a Welder drone needs (gasp!) a welder
 [*]Enough cargo for its needs: Harvester drones can get away with a few tiny small cargos, Cargo drones might need larger ones
 [/list]
 
@@ -73,5 +73,11 @@ The mod adds six blocks and two hand-held tools:
 [*][b]Target Designator[/b]: a block that points a camera and sends the designator orders (see below).
 [*][b]Industrial Target Designator[/b] and [b]Hostile Target Designator[/b]: hand-held tools to assign tasks by pointing: ore scouting with the industrial one, combat with the hostile one.
 [/list]
+
+[h2]Server ready[/h2]
+
+All mod's functionalities are set up and optimized to work in a Dedicated Server.
+
+Testing has been done lightly (single player, on a local server), this only confirms that the messages work back/forth, so use with caution.
 
 Full guide here https://steamcommunity.com/sharedfiles/filedetails/?id=3817492846

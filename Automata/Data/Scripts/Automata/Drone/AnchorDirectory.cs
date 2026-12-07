@@ -35,10 +35,10 @@ namespace Automata.Drone
     /// applied again whenever a stored id is resolved (<see cref="Resolve"/>), since ownership can change.
     ///
     /// Cost control, per drone:
-    /// - automatic list: ConnectorScanRadius around the drone, checked every ConnectorScanIntervalSeconds but only
-    ///   rescanned when the drone moved ConnectorScanMinMoveMeters or the list is ConnectorScanMaxAgeSeconds old;
-    /// - "Scan" button: forces a rescan, at most every ConnectorManualScanIntervalSeconds;
-    /// - "Add by name": one search within ConnectorNameSearchRadius, at most every ConnectorNameSearchIntervalSeconds.
+    /// - automatic list: SCAN_RADIUS around the drone, checked every SCAN_INTERVAL_S but only rescanned when the drone
+    ///   moved SCAN_MIN_MOVE or the list is SCAN_MAX_AGE_S old;
+    /// - "Scan" button: forces a rescan, at most every MANUAL_SCAN_INTERVAL_S;
+    /// - "Add by name": one search within NAME_SEARCH_RADIUS, at most every NAME_SEARCH_INTERVAL_S.
     ///   Found connectors are pinned to the list until the session ends.
     /// Queries use MyGamePruningStructure.GetAllTopMostEntitiesInSphere with a reused list (no allocation).
     /// </summary>
@@ -60,6 +60,13 @@ namespace Automata.Drone
 
         #region Timing
         private const int VALIDATE_INTERVAL_TICKS = 60;
+        private const int SCAN_INTERVAL_S = 60;            // the automatic list may refresh this often...
+        private const double SCAN_MIN_MOVE = 250;          // m: ...when the drone moved this far since the last scan...
+        private const int SCAN_MAX_AGE_S = 600;            // ...or the list is this old (newly built connectors)
+        private const int MANUAL_SCAN_INTERVAL_S = 60;     // "Scan" button, per drone
+        private const double SCAN_RADIUS = 1000;           // m: the automatic list
+        private const double NAME_SEARCH_RADIUS = 15000;   // m: "Add by name", and the furthest a home connector / anchor may be
+        private const int NAME_SEARCH_INTERVAL_S = 10;     // "Add by name", per drone
         #endregion
 
         private readonly Dictionary<long, ScanCache> caches = new Dictionary<long, ScanCache>();
@@ -72,7 +79,6 @@ namespace Automata.Drone
         /// </summary>
         public List<AnchorEntry> Get(IMyCubeBlock drone)
         {
-            var cfg = DroneConfig();
             ScanCache cache = GetCache(drone);
             // Multiplayer clients never scan: they show what the server last sent (SetRemoteEntries)
             if (!MyAPIGateway.Multiplayer.IsServer) return cache.Entries;
@@ -82,12 +88,12 @@ namespace Automata.Drone
                 Scan(drone, cache, now);
                 return cache.Entries;
             }
-            if (now - cache.LastCheckFrame >= SecondsToFrames(cfg.ConnectorScanIntervalSeconds))
+            if (now - cache.LastCheckFrame >= SecondsToFrames(SCAN_INTERVAL_S))
             {
                 cache.LastCheckFrame = now;
-                double move = cfg.ConnectorScanMinMoveMeters;
+                double move = SCAN_MIN_MOVE;
                 bool moved = Vector3D.DistanceSquared(drone.WorldMatrix.Translation, cache.LastScanPosition) >= move * move;
-                bool old = now - cache.LastScanFrame >= SecondsToFrames(cfg.ConnectorScanMaxAgeSeconds);
+                bool old = now - cache.LastScanFrame >= SecondsToFrames(SCAN_MAX_AGE_S);
                 if (moved || old)
                 {
                     Scan(drone, cache, now);
@@ -116,14 +122,14 @@ namespace Automata.Drone
         {
             ScanCache cache = GetCache(drone);
             int now = MyAPIGateway.Session.GameplayFrameCounter;
-            if (!Throttle(ref cache.LastManualScanFrame, now, DroneConfig().ConnectorManualScanIntervalSeconds, out secondsLeft))
+            if (!Throttle(ref cache.LastManualScanFrame, now, MANUAL_SCAN_INTERVAL_S, out secondsLeft))
                 return false;
             Scan(drone, cache, now);
             return true;
         }
 
         /// <summary>
-        /// Finds a connector by its exact name (case-insensitive) within ConnectorNameSearchRadius and pins it to
+        /// Finds a connector by its exact name (case-insensitive) within NAME_SEARCH_RADIUS and pins it to
         /// the drone's list. Only the owner's / owner's faction's connectors match. There is no name index in the
         /// game, so this walks the connectors of every grid in range - hence the throttle.
         /// Returns: number of matching connectors added (0 = none found), -1 throttled (secondsLeft set).
@@ -135,14 +141,14 @@ namespace Automata.Drone
             if (drone == null || string.IsNullOrWhiteSpace(name) || drone.OwnerId == 0) return 0;
             ScanCache cache = GetCache(drone);
             int now = MyAPIGateway.Session.GameplayFrameCounter;
-            if (!Throttle(ref cache.LastNameSearchFrame, now, DroneConfig().ConnectorNameSearchIntervalSeconds, out secondsLeft))
+            if (!Throttle(ref cache.LastNameSearchFrame, now, NAME_SEARCH_INTERVAL_S, out secondsLeft))
                 return -1;
             name = name.Trim();
 
             long owner = drone.OwnerId;
             IMyFaction ownerFaction = MyAPIGateway.Session.Factions.TryGetPlayerFaction(owner);
             Vector3D center = drone.WorldMatrix.Translation;
-            double radius = DroneConfig().ConnectorNameSearchRadius;
+            double radius = NAME_SEARCH_RADIUS;
             QueryGrids(drone, center, radius);
 
             int added = 0;
@@ -223,7 +229,7 @@ namespace Automata.Drone
             if (b == null || b.Closed || b.CubeGrid?.Physics == null || !b.IsFunctional) return null;
             if (!(b is IMyShipConnector) && !(b is IMyBeacon)) return null;
             if (!IsAllowed(drone.OwnerId, b.OwnerId)) return null;
-            double r = DroneConfig().ConnectorNameSearchRadius;
+            double r = NAME_SEARCH_RADIUS;
             if (Vector3D.DistanceSquared(drone.WorldMatrix.Translation, b.WorldMatrix.Translation) > r * r) return null;
             return b;
         }
@@ -240,9 +246,9 @@ namespace Automata.Drone
             if (!b.IsFunctional) return string.Format("'{0}' is not functional (damaged / unfinished)", b.CustomName);
             if (!(b is IMyShipConnector) && !(b is IMyBeacon)) return string.Format("'{0}' is not a connector or beacon", b.CustomName);
             if (!IsAllowed(drone.OwnerId, b.OwnerId)) return string.Format("'{0}' has another owner / faction (drone owner {1}, block owner {2})", b.CustomName, drone.OwnerId, b.OwnerId);
-            double r = DroneConfig().ConnectorNameSearchRadius;
+            double r = NAME_SEARCH_RADIUS;
             double d = Vector3D.Distance(drone.WorldMatrix.Translation, b.WorldMatrix.Translation);
-            if (d > r) return string.Format("'{0}' is {1:F0} m away (ConnectorNameSearchRadius {2:F0} m)", b.CustomName, d, r);
+            if (d > r) return string.Format("'{0}' is {1:F0} m away (furthest allowed {2:F0} m)", b.CustomName, d, r);
             return null;
         }
 
@@ -328,7 +334,7 @@ namespace Automata.Drone
             cache.LastScanPosition = center;
             if (owner == 0 || drone.CubeGrid == null) return;
 
-            double radius = DroneConfig().ConnectorScanRadius;
+            double radius = SCAN_RADIUS;
             double r2 = radius * radius;
             IMyFaction ownerFaction = MyAPIGateway.Session.Factions.TryGetPlayerFaction(owner);
             QueryGrids(drone, center, radius);
@@ -393,11 +399,6 @@ namespace Automata.Drone
             lastFrame = now;
             secondsLeft = 0;
             return true;
-        }
-
-        private static Automata.Config.ServerConfig.DroneControllerBlockConfig DroneConfig()
-        {
-            return Automata.Config.ServerConfig.Instance.Drone;
         }
 
         // Insertion sort: System.Comparison<T> is not whitelisted, and the lists are short

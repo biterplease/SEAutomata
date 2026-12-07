@@ -10,7 +10,7 @@ The mod adds six blocks and two hand-held tools:
 
 [list]
 [*][b]Drone Controller[/b]: The workhorse, that allows a drone to check its own capabilities, and sign up to do the work distributed by the Orchestrator. It's the only block that actually does work: weld, grind, deliveries, mining.
-[*][b]Orchestrator[/b]: Analyzes incoming job announcements, groups them, if needed, turns them into job auctions, picks the winning drones and gives them their orders. One network is enough.
+[*][b]Orchestrator[/b]: Analyzes incoming job announcements, groups them, if needed, turns them into job auctions, picks the winning drones and gives them their orders. One per network is enough.
 [*][b]Logistics Computer[/b]: Analyzes inventory on its grid, keeps player-configured item min/max in its memory, and dispatches jobs to keep those amounts healthy. A grid needs one to take part in logistics.
 [*][b]Construction Computer[/b]: Scans a large area for blocks to grind, weld, or repair, and announces them as jobs.
 [*][b]Mining Surveyor[/b]: It collects ore deposit data and turns ore orders into mining jobs.
@@ -86,15 +86,12 @@ Alternative setup:
 [*]ENGAGE the target
 [/list]
 
-[h2]How jobs get assigned[/h2]
+[h3]5. Dedicated drone in a work area[/h3]
 
-Every job managed by an Orchestrator goes through the same four steps:
+Drones have a Local Job Radius settings (under the Jobs section), that works in conjuction with the Home Connector. Together, they define how far this particular drone is willing to go for a job. It's very dependent on their behavior profile, as weld jobs tend to be local to where the Construction Computer is, and mining happens where the ore is.
 
-[olist]
-[*][b]Announcement[/b]: a computer (Construction, Logistics or Mining Surveyor) finds work and announces it: "these 10 blocks need welding", "this grid needs 500 steel plates", "mine 10,000 kg of iron here".
-[*][b]Auction[/b]: the Orchestrator opens an auction for the job and broadcasts it to every drone and Logistics Computer in range.
-[*][b]Bidding[/b]: drones that can do the job bid with their position, cargo room and tools. Logistics Computers that can supply the items (or take them) bid too. Most jobs need both: a drone to do the work, and a Logistics Computer to load from or unload to.
-[*][b]Winner selection[/b]: after a few seconds the Orchestrator picks the best bids. Drones whose behaviour profile matches the job always rank first, then the closest and best equipped. Big jobs are split over several drones and trips. The winners get their task lists, the Logistics Computers reserve the items or room, and the announcer stops repeating the job.
-[/olist]
+Drones with smaller Local Job Radius, that are able to do the job, will have a high preference to be picked for Jobs in their viccinity. It may still not be able to take the job, if its busy, recharging, or simply much worse for the job than another drone. Some examples:
 
-If nobody bids, the job is put on hold for a few minutes and announced again later. Every computer has a [b]Retry jobs[/b] button to skip the wait.
+[b]Harvester[/b] drones with its home within 100m of the farm plots, and LocalJobRadius <= 100, will always be picked to harvest those farm plots. The drone will never leave the area.
+
+If you have 5 disconnected bases, a [b]Cargo Drone[/b] that has a radius just small enough to cover 2 base, but not large enough to cover all 5, would almost always be picked to move cargo between the bases it has access to.

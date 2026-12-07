@@ -9,8 +9,6 @@ namespace Automata.Config
         float MaxSimulatedCameraRaycastMeters();
         int MaxRepositionAttempts();
         int MaxPathNodes();
-        TimeSpan MaxPathfindingTime();
-        float RaycastCooldownSeconds();
     }
     public class PathfindingConfig : IPathfindingConfig
     {
@@ -58,11 +56,6 @@ namespace Automata.Config
         /// </summary>
         public int maxPathNodes { get; internal set; } = 200;
         public int MaxPathNodes() => maxPathNodes;
-        public TimeSpan maxPathfindingTime { get; internal set; } = TimeSpan.FromMilliseconds(50);
-        public TimeSpan MaxPathfindingTime() => maxPathfindingTime;
-
-        public float raycastCooldownSeconds { get; internal set; } = 1.0f;
-        public float RaycastCooldownSeconds() => raycastCooldownSeconds;
 
         /// <summary>m all around a drone with a working sensor (or any drone, when sensors aren't required).</summary>
         public double SimulatedSensorRange { get; internal set; } = 100.0;
@@ -87,9 +80,6 @@ namespace Automata.Config
         public double DockClearanceMin { get; } = Pathfinding.Clearances.MIN;
         /// <summary>m: how far from the connector the entry corridor is searched (to a point with room to turn).</summary>
         public double DockCorridorMaxLength { get; } = 40;
-        /// <summary>m above the terrain long flights in gravity cruise at (routes longer than ArcMinDistance): take-off
-        /// straight up to it, landing straight down from it.</summary>
-        public double CruiseAltitude { get; internal set; } = 40;
         /// <summary>Most remembered points; the least recently used go first.</summary>
         public int PathMemoryMaxNodes { get; internal set; } = 4000;
         /// <summary>Hours a remembered link may go unused before it is dropped.</summary>

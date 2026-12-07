@@ -24,8 +24,6 @@ namespace Automata.Logistics
     public static class LogisticsComputerTerminalControls
     {
 
-        public static ServerConfig.LogisticsComputerConfig BlockConfig = ServerConfig.Instance.LogisticsComputer;
-
         const string IdPrefix = AutomataSession.MOD_NAME + "_LogisticsComputer_";
         static bool Done = false;
 
@@ -121,7 +119,7 @@ namespace Automata.Logistics
             c.Tooltip = tooltip;
             c.SupportsMultipleBlocks = true;
             c.Visible = visible;
-            c.Enabled = enabled;
+            if (enabled != null) c.Enabled = enabled;
             c.Getter = b => { var l = GetBlock(b); return l != null && get(l); };
             c.Setter = (b, v) => { var l = GetBlock(b); if (l != null) set(l, v); };
             Add(c);
@@ -217,37 +215,37 @@ namespace Automata.Logistics
             Label("", MyStrings.Logistics_WorkModes);
             Checkbox("CheckboxLCOpModeProvideForLogistics", MyStrings.Logistics_ProvideForLogistics,
                      MyStrings.Logistics_ProvideForLogisticsTooltip,
-                     b => CustomVisibleCondition(b) && BlockConfig.AllowLogistics, b => BlockConfig.AllowLogistics,
+                     CustomVisibleCondition, null,
                      l => l.Terminal_WorkModeProvideForLogistics, (l, v) => l.Terminal_WorkModeProvideForLogistics = v);
             Checkbox("CheckboxLCOpModeProvideForConstruction", MyStrings.Logistics_ProvideForConstruction,
                      MyStrings.Logistics_ProvideForConstructionTooltip,
-                     CustomVisibleCondition, b => BlockConfig.AllowLogistics,
+                     CustomVisibleCondition, null,
                      l => l.Terminal_WorkModeProvideForConstruction, (l, v) => l.Terminal_WorkModeProvideForConstruction = v);
             Checkbox("CheckboxLCOpModePush", MyStrings.Logistics_PushAboveMax,
                      MyStrings.Logistics_PushAboveMaxTooltip,
-                     b => CustomVisibleCondition(b) && BlockConfig.AllowLogistics && BlockConfig.AllowNetworkPush,
-                     b => BlockConfig.AllowLogistics && BlockConfig.AllowNetworkPush,
+                     CustomVisibleCondition,
+                     null,
                      l => l.Terminal_WorkModePush, (l, v) => l.Terminal_WorkModePush = v);
             Checkbox("CheckboxLCOpModeRequest", MyStrings.Logistics_RequestBelowMin,
                      MyStrings.Logistics_RequestBelowMinTooltip,
-                     b => CustomVisibleCondition(b) && BlockConfig.AllowLogistics && BlockConfig.AllowNetworkRequests,
-                     b => BlockConfig.AllowLogistics && BlockConfig.AllowNetworkRequests,
+                     CustomVisibleCondition,
+                     null,
                      l => l.Terminal_WorkModeRequest, (l, v) => l.Terminal_WorkModeRequest = v);
             Checkbox("CheckboxLCAcceptOreWithoutRefinery", MyStrings.Logistics_AcceptOres,
                      MyStrings.Logistics_AcceptOresTooltip,
-                     CustomVisibleCondition, b => BlockConfig.AllowLogistics,
+                     CustomVisibleCondition, null,
                      l => l.Terminal_AcceptMinedOre, (l, v) => l.Terminal_AcceptMinedOre = v);
             Checkbox("CheckboxLCAcceptIce", MyStrings.Logistics_AcceptIce,
                      MyStrings.Logistics_AcceptIceTooltip,
-                     CustomVisibleCondition, b => BlockConfig.AllowLogistics,
+                     CustomVisibleCondition, null,
                      l => l.Terminal_AcceptMinedIce, (l, v) => l.Terminal_AcceptMinedIce = v);
             Checkbox("CheckboxLCOreRequestsMine", MyStrings.Logistics_OreRequestsMine,
                      MyStrings.Logistics_OreRequestsMineTooltip,
-                     b => CustomVisibleCondition(b) && BlockConfig.AllowLogistics && BlockConfig.AllowNetworkRequests,
-                     b => BlockConfig.AllowLogistics && BlockConfig.AllowNetworkRequests,
+                     CustomVisibleCondition,
+                     null,
                      l => l.Terminal_OreRequestsMine, (l, v) => l.Terminal_OreRequestsMine = v);
             Checkbox("CheckboxLCHarvestCrops", MyStrings.Logistics_HarvestCrops, MyStrings.Logistics_HarvestCropsTooltip,
-                     b => CustomVisibleCondition(b) && BlockConfig.AllowLogistics, b => BlockConfig.AllowLogistics,
+                     CustomVisibleCondition, null,
                      l => l.Terminal_HarvestCrops, (l, v) => l.Terminal_HarvestCrops = v);
             Separator();
             Label(IdPrefix + "LabelItems", MyStrings.Logistics_ItemsItemMinMax);
@@ -344,7 +342,7 @@ namespace Automata.Logistics
             // --- Farming: the checkbox shows the crop ignore lists ---
             Separator();
             Checkbox("CheckboxLCFarming", MyStrings.Logistics_ShowIgnoredCrops, MyStrings.BLANK,
-                     b => CustomVisibleCondition(b) && BlockConfig.AllowLogistics, b => BlockConfig.AllowLogistics,
+                     CustomVisibleCondition, null,
                      l => l.Terminal_Farming, (l, v) => { l.Terminal_Farming = v; RefreshTerminal(l); });
             CropList("CropKnown", MyStrings.Logistics_Crops, false);
             CropButton("CropIgnore", MyStrings.Logistics_IgnoreSelected, true);

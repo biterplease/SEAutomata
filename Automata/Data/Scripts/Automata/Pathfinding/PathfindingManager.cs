@@ -375,6 +375,7 @@ namespace Automata.Pathfinding
         public IMyEntity LastBlocker { get; private set; }
 
         private const double TERRAIN_END_MARGIN = 15.0; // m at each end of a leg not checked for terrain (work near ground)
+        private const double CRUISE_ALTITUDE = 50.0;    // m above the terrain long flights in gravity cruise at (take-off straight up, landing straight down)
         private const int MAX_PLAN_CHECKS = 400;        // scene checks + rays per route (BeginPlan)
         private const double SWEEP_CHUNK_MIN = 20.0;    // m: long sweeps are checked in pieces (tighter boxes)
         private const int DETOUR_STEPS = 4;             // offsets tried: step, 2x, 4x, 8x
@@ -1728,9 +1729,9 @@ namespace Automata.Pathfinding
             // site, mining close to the ground) stays low; longer flights climb to it after take-off and land from it
             if (q.MinAltitude > 0 && Vector3D.Distance(start, goal) <= Math.Max(2 * TERRAIN_END_MARGIN, q.MinAltitude)) q.MinAltitude = 0;
             // Long flights in gravity cruise above the terrain (take-off straight up, landing straight down), instead
-            // of skimming it a hull's clearance high
+            // of skimming it a hull's clearance high: CRUISE_ALTITUDE m (routes longer than ArcMinDistance)
             if (q.GravityUp.LengthSquared() > 0.5 && Vector3D.Distance(start, goal) > config.ArcMinDistance)
-                q.MinAltitude = Math.Max(q.MinAltitude, config.CruiseAltitude);
+                q.MinAltitude = Math.Max(q.MinAltitude, CRUISE_ALTITUDE);
 
             // Asked before and no way then (nothing changed since): the same answer, nothing checked again
             FailedRoute failed;

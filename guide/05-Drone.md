@@ -2,7 +2,7 @@
 
 ## Behavior profiles
 
-The behaviuor profile tells Orchestrators what this drone *prefers* to do. A drone still bids on any job its equipment allows, but drones with a matching profile always win over the others.
+The behavior profile tells Orchestrators what this drone *prefers* to do. A drone still bids on any job its equipment allows, but drones with a matching profile always win over the others.
 
 | Profile | Preferred jobs | Notes |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ The operation mode can only be changed while the drone's AI is off.
 
 **Economy flight** is meant to save fuel on long trips (longer than 1 km), it works as follows:
 - In Planetary Gravity: drones fly like a quadcopter drone, by using only the downward thrust and its gyros to adjust its heading. It still uses other thrusters to course-correct if its vectors misalign.
-- In Space: The drone will choose the face with highest thrust, accelerate to max speed, then glide. It will turn to face the same highest-thrust group in the direction of travel (to decelerate), and burn down to a full stop when at the destination. It would use its other thruster groups to adjust evctor misalignments.
+- In Space: The drone will choose the face with highest thrust, accelerate to max speed, then glide. It will turn to face the same highest-thrust group in the direction of travel (to decelerate), and burn down to a full stop when at the destination. It would use its other thruster groups to adjust vector misalignments.
 
 ## Flight lanes
 
@@ -90,7 +90,24 @@ Routes are also separated by Faction, and Player, preventing other players from 
 
 ## Custom routes
 
-If you would prefer to define your own routes, you can do it by following the steps below. Tts actually better for server simulation simulation speed!
+The drone will fly the route you entered, and this route will always be preferred by your drones or your faction's drones.
+
+Custom routes can be visualized in the Orchestrator.
+
+If you would prefer to define your own routes, you can do it in 2 ways:
+
+### Manually flying the route
+
+1. Disable drone AI "Enable AI => OFF"
+2. Set the drone to "Managed by player"
+
+The drone controller is a remote control. Put a passenger seat on the drone, control it, and use toolbar actions to start recording, and stop recording the route.
+
+After you're done flying it, you can go to the drone's DEBUG section, and visualize it, or edit it.
+
+Once you're done with the route, commit it so it stays saved.
+
+### Adding waypoints manually
 
 1. Disable drone AI "Enable AI => OFF"
 2. Set the drone to "Managed by player"
@@ -99,7 +116,7 @@ If you would prefer to define your own routes, you can do it by following the st
 5. Check the box to display the debug options
 6. Under "Custom nav", enter the waypoints you want for your route, in order.
 7. (Optional) You can set the orientation you want the drone to have to each waypoint, by adding a second GPS point under "Orient From". The drone will orient itself along the vector traced from "Orient from" to "Target".
-8. With all waypoints entered, press Navigate
+8. (Optional) With all waypoints entered, press Navigate to see the drone fly it.
+9. Pres "Commit" to save the route.
 
-The drone will fly the route you entered, and this route will always be preferred by your drones or your faction's drones.
 
