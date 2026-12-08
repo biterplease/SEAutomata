@@ -9,7 +9,7 @@ namespace Automata.Simulation
     /// A built scene: every obstacle is known up front (Ensure does nothing), entries in a broad-phase tree like the
     /// mod's live scene. Counts queries so tests and benchmarks can compare work, not only time.
     /// </summary>
-    public sealed class SimulatedScene : ISceneView
+    public sealed class SimulatedScene : ILiveScene
     {
         private readonly MyDynamicAABBTreeD broad = new MyDynamicAABBTreeD(new Vector3D(2.0), 1.0);
         private readonly List<SceneEntry> entries = new List<SceneEntry>();
@@ -33,6 +33,24 @@ namespace Automata.Simulation
         }
 
         public MyDynamicAABBTreeD BlocksOf(SceneEntry e) { return e.Blocks; }
+
+        /// <summary>The entry with this id, null if none.</summary>
+        public SceneEntry Find(long entityId)
+        {
+            for (int i = 0; i < entries.Count; i++) if (entries[i].EntityId == entityId) return entries[i];
+            return null;
+        }
+
+        // ILiveScene: everything is built up front and nothing changes unless a test says so
+        public bool BuildStep(SceneEntry e, double budgetMs, System.Diagnostics.Stopwatch clock) { return true; }
+        public int RemovalVersion { get; set; }
+        public void Refresh(SceneEntry e) { }
+        public void Update(int now) { }
+        public void Clear() { }
+        public int Lookups { get { return OverlapQueries; } }
+        public int TreesBuilt { get { return 0; } }
+        public int BlocksIndexed { get { return 0; } }
+        public double BuildMs { get { return 0; } }
 
         /// <summary>Whether world point <paramref name="p"/> is inside a block's cells or rock (ground truth for tests).</summary>
         public bool Solid(Vector3D p)

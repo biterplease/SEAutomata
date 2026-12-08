@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Pathfinder benchmark: plans every simulator scenario many times, prints medians / p95 and compares with the last
+    run recorded in benchmark.md (repository root), then appends this run. Run it in Release:
+      dotnet run -c Release --project tests/Automata.Benchmarks
+    Not shipped with the mod.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>Automata.Benchmarks</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Automata\Automata.Core.csproj" />
+    <ProjectReference Include="..\Automata.Simulation\Automata.Simulation.csproj" />
+  </ItemGroup>
+
+</Project>

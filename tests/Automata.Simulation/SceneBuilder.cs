@@ -78,6 +78,7 @@ namespace Automata.Simulation
             private readonly SceneEntry entry;
             private BoundingBoxD local = BoundingBoxD.CreateInvalid();
             private readonly HashSet<Vector3I> used = new HashSet<Vector3I>();
+            private Vector3I cellMin = Vector3I.MaxValue, cellMax = Vector3I.MinValue;
 
             internal GridBuilder(SceneBuilder owner, SceneEntry entry)
             {
@@ -93,11 +94,13 @@ namespace Automata.Simulation
                     for (int y = lo.Y; y <= hi.Y; y++)
                         for (int x = lo.X; x <= hi.X; x++)
                             if (!used.Add(new Vector3I(x, y, z))) throw new ArgumentException("cell " + new Vector3I(x, y, z) + " has a block already");
-                var b = new SceneBlock { Min = lo, Max = hi, Flags = flags, Name = name, DefinitionKey = definitionKey };
+                var b = new SceneBlock { Min = lo, Max = hi, Flags = flags, Name = name, DefinitionKey = definitionKey, Grid = entry };
                 if (lo == hi && flags == SceneBlockFlags.None) b.Flags |= SceneBlockFlags.FullCube;
                 BoundingBoxD box = b.Box(entry.GridSize);
                 entry.Blocks.AddProxy(ref box, b, 0u);
                 local.Include(box);
+                cellMin = Vector3I.Min(cellMin, lo);
+                cellMax = Vector3I.Max(cellMax, hi);
                 return this;
             }
 
@@ -135,6 +138,9 @@ namespace Automata.Simulation
                 if (local.Min.X > local.Max.X) throw new InvalidOperationException("a grid needs at least one block");
                 entry.Box = local.TransformFast(entry.World);
                 entry.Version = 1;
+                entry.BlocksStamp = 1;
+                entry.Min = cellMin;
+                entry.Max = cellMax;
                 owner.scene.Add(entry);
                 return owner;
             }
