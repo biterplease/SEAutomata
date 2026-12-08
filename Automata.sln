@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.13.35931.197
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Automata", "Automata\Automata.csproj", "{B00E0545-3323-40E4-9BF3-8F75DCD81A57}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Automata", "src\Automata.Mod\Automata.csproj", "{B00E0545-3323-40E4-9BF3-8F75DCD81A57}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Automata.Core", "src\Automata\Automata.Core.csproj", "{66AEF75B-3127-4CAA-84CF-8895DE6AA1FC}"
 EndProject

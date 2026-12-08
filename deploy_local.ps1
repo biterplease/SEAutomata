@@ -54,7 +54,7 @@ function Write-Step([string]$Message)
     $script:lastStep = $now
 }
 
-$source = Join-Path $PSScriptRoot 'Automata'
+$source = Join-Path $PSScriptRoot 'src\Automata.Mod'
 if (-not (Test-Path -LiteralPath (Join-Path $source 'modinfo.sbmi')))
 {
     throw "Mod sources not found in '$source' (modinfo.sbmi is missing)."

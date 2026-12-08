@@ -1,7 +1,7 @@
 # Shared helpers for deploy_steam.ps1, deploy_modio.ps1 and deploy_local.ps1
 
 $script:ModName = 'Automata'
-$script:ModDir = Join-Path $PSScriptRoot $script:ModName
+$script:ModDir = Join-Path $PSScriptRoot 'src\Automata.Mod'   # the mod's files (the staged copy keeps the mod's name)
 $script:ModInfoPath = Join-Path $script:ModDir 'modinfo.sbmi'
 $script:DeployDir = Join-Path $PSScriptRoot '.deploy'
 $script:StageDir = Join-Path $script:DeployDir $script:ModName   # the folder SEWorkshopTool pushes (named like the mod)
@@ -180,7 +180,7 @@ function Write-DeployChangelogFile {
 # The core (src\Automata): its sources go in with the mod's scripts, under Data\Scripts\Automata\Core. Without its
 # own math / collections (Geometry, Collections, Threading): in the game it compiles against VRageMath (no AUTOMATA_CORE).
 function Copy-CoreScripts {
-    $coreDir = Join-Path (Split-Path -Parent $script:ModDir) 'src\Automata'
+    $coreDir = Join-Path $PSScriptRoot 'src\Automata'
     if (-not (Test-Path -LiteralPath $coreDir)) { throw "Core sources not found: $coreDir" }
     $target = Join-Path $script:StageDir 'Data\Scripts\Automata\Core'
     $skip = '^(Geometry|Collections|Threading|obj|bin)(\\|$)'

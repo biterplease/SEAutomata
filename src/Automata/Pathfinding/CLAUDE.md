@@ -1,5 +1,7 @@
 # Pathfinding
 
+> Moved to the core (src/Automata/Pathfinding, namespace Automata.Core.Pathfinding) on 2026-12-08. Game types below are now the scene DTOs: LocalScene.Entry = SceneEntry (the mod's GameScene fills it), IMySlimBlock = SceneBlock, physics rays = IPathWorld.CastRay, planets = IPlanet. FlightLanes, SweepCache and PathWarmUp stay in the mod (src/Automata.Mod/.../Pathfinding).
+
 ## Overview (since 2026-09-30)
 
 `PathfindingManager` is a session singleton (`AutomataSession.Init` -> `PathfindingManager.Load`, `Update()` every tick
