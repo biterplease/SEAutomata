@@ -49,7 +49,7 @@ namespace Automata.Tests.Core
         {
             string[] banned =
             {
-                @"System\.IO\b", @"System\.Reflection", @"System\.Diagnostics\.(?!Stopwatch\b)", @"using System\.Diagnostics;", @"System\.Net", @"System\.Xml", @"System\.Linq",
+                @"System\.IO\.(?!BinaryReader\b|BinaryWriter\b|TextWriter\b)", @"\b(FileStream|StreamReader|StreamWriter|FileInfo|DirectoryInfo|MemoryMappedFile)\b", @"System\.Reflection", @"System\.Diagnostics\.(?!Stopwatch\b)", @"using System\.Diagnostics;", @"System\.Net", @"System\.Xml", @"System\.Linq",
                 @"System\.Threading\.Tasks", @"\bReaderWriterLockSlim\b", @"\bSpinWait\b", @"\bVolatile\b", @"\bThreadStatic\b",
                 @"\bThread\b", @"\bTask\b", @"\bFile\.", @"\bDirectory\.", @"\bConsole\.", @"\bActivator\b", @"\bAssembly\b",
                 @"\bGetType\s*\(", @"\bDateTime\.Now\b", @"\bunsafe\b", @"\bdynamic\s+[A-Za-z_]\w*\s*[=;,)]", @"\basync\b", @"\bawait\b",

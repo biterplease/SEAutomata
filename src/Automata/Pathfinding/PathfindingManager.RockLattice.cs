@@ -34,14 +34,14 @@ namespace Automata.Pathfinding
         // An asteroid in a window: where its storage is, its chunks
         private sealed class RockSource
         {
-            public MyVoxelBase Voxel;
+            public SceneEntry Voxel;
             public Vector3D Origin;      // world position of storage voxel (0, 0, 0)'s corner
             public Vector3I Size;        // storage size (voxels)
             public Dictionary<int, RockChunk> Chunks;
         }
 
         private readonly Dictionary<long, Dictionary<int, RockChunk>> rockChunks = new Dictionary<long, Dictionary<int, RockChunk>>();
-        private readonly MyStorageData rockChunkData = new MyStorageData(MyStorageDataTypeFlags.Content);
+        private readonly byte[] rockChunkData = new byte[ROCK_READ_MAX];
         private int rockChunkCount, rockForgets;
         /// <summary>Rock chunks read (the logs).</summary>
         public int RockChunksRead;
@@ -57,12 +57,12 @@ namespace Automata.Pathfinding
             rockForgets++;
         }
 
-        private RockSource RockSourceOf(MyVoxelBase v)
+        private RockSource RockSourceOf(SceneEntry v)
         {
-            if (v == null || v.Closed || v.Storage == null || !IsAsteroid(v)) return null;
+            if (v == null || v.Closed || v.Voxels == null || !v.Voxel) return null;
             Dictionary<int, RockChunk> chunks;
             if (!rockChunks.TryGetValue(v.EntityId, out chunks)) rockChunks[v.EntityId] = chunks = new Dictionary<int, RockChunk>();
-            return new RockSource { Voxel = v, Origin = v.PositionLeftBottomCorner - (Vector3D)v.StorageMin, Size = v.Storage.Size, Chunks = chunks };
+            return new RockSource { Voxel = v, Origin = v.Voxels.Origin, Size = v.Voxels.Size, Chunks = chunks };
         }
 
         // The chunk with storage voxel (ix, iy, iz) in it, read now if not (or long ago)
@@ -88,15 +88,14 @@ namespace Automata.Pathfinding
             var min = new Vector3I(cx * ROCK_CHUNK, cy * ROCK_CHUNK, cz * ROCK_CHUNK);
             var max = Vector3I.Min(min + (ROCK_CHUNK - 1), r.Size - 1);
             Vector3I n = max - min + Vector3I.One;
-            VRage.ModAPI.IMyStorage storage = r.Voxel.Storage;   // (the ModAPI interface: the game's own IMyStorage is prohibited)
-            rockChunkData.Resize(n);
-            storage.ReadRange(rockChunkData, MyStorageDataTypeFlags.Content, 0, min, max);
+            IVoxelStorage storage = r.Voxel.Voxels;   // (the ModAPI interface: the game's own IMyStorage is prohibited)
+            storage.ReadContent(0, min, max, rockChunkData);
             RockChunksRead++;
             int i = 0;
             for (int z = 0; z < n.Z; z++)
                 for (int y = 0; y < n.Y; y++)
                     for (int x = 0; x < n.X; x++, i++)
-                        if (rockChunkData.Content(i) > 127) c.Solid[x + ROCK_CHUNK * (y + ROCK_CHUNK * z)] = 1;
+                        if (rockChunkData[i] > 127) c.Solid[x + ROCK_CHUNK * (y + ROCK_CHUNK * z)] = 1;
             return c;
         }
 
@@ -178,7 +177,7 @@ namespace Automata.Pathfinding
         /// The asteroids in a window (world box 'wb'): their cells (those their boxes reach) asked like a block's - the rock
         /// read when the search first meets them. Their ids and the rock's epoch into 'others' (the window's key).
         /// </summary>
-        private void AddRock(GridShapes g, List<LocalScene.Entry> entries, ref BoundingBoxD lb, ref MatrixD inv)
+        private void AddRock(GridShapes g, List<SceneEntry> entries, ref BoundingBoxD lb, ref MatrixD inv)
         {
             g.Rock.Clear();
             g.RockCell = null;
@@ -188,10 +187,10 @@ namespace Automata.Pathfinding
             {
                 var e = entries[i];
                 if (!e.Voxel) continue;
-                var r = RockSourceOf(e.Entity as MyVoxelBase);
+                var r = RockSourceOf(e);
                 if (r == null) continue;
                 // The asteroid's box in the window's coordinates
-                BoundingBoxD vb = r.Voxel.PositionComp.WorldAABB;
+                BoundingBoxD vb = r.Voxel.Box;
                 BoundingBoxD local = new MyOrientedBoundingBoxD(vb, inv).GetAABB();
                 if (!local.Intersects(lb)) continue;
                 BoundingBoxD reach = local.Intersect(lb);
@@ -230,7 +229,7 @@ namespace Automata.Pathfinding
         /// Out in the rock (no static grid there, or start and goal outside it): the lattice on the asteroid start or goal
         /// is in - world axes, ROCK_CELL cells from its storage's corner. Its id, frame and bounds (cells). False: none.
         /// </summary>
-        private bool RockFrame(List<LocalScene.Entry> entries, Vector3D start, Vector3D goal, out LocalScene.Entry pick, out MatrixD world, out Vector3I gMin, out Vector3I gMax)
+        private bool RockFrame(List<SceneEntry> entries, Vector3D start, Vector3D goal, out SceneEntry pick, out MatrixD world, out Vector3I gMin, out Vector3I gMax)
         {
             pick = null;
             world = MatrixD.Identity;
@@ -240,18 +239,18 @@ namespace Automata.Pathfinding
             {
                 var e = entries[i];
                 if (!e.Voxel) continue;
-                var v = e.Entity as MyVoxelBase;
-                if (v == null || v.Closed || v.Storage == null || !IsAsteroid(v)) continue;
-                BoundingBoxD vb = v.PositionComp.WorldAABB;
+                var v = e;
+                if (v == null || v.Closed || v.Voxels == null || !v.Voxel) continue;
+                BoundingBoxD vb = v.Box;
                 if (vb.Contains(start) == ContainmentType.Disjoint && vb.Contains(goal) == ContainmentType.Disjoint) continue;
                 double vol = vb.Volume;
                 if (vol > best) { best = vol; pick = e; }
             }
             if (pick == null) return false;
-            var pv = (MyVoxelBase)pick.Entity;
-            Vector3D origin = pv.PositionLeftBottomCorner - (Vector3D)pv.StorageMin;
+            var pv = pick;
+            Vector3D origin = pv.Voxels.Origin;
             world = MatrixD.CreateTranslation(origin);
-            BoundingBoxD box = pv.PositionComp.WorldAABB;
+            BoundingBoxD box = pv.Box;
             gMin = new Vector3I((int)Math.Floor((box.Min.X - origin.X) / ROCK_CELL), (int)Math.Floor((box.Min.Y - origin.Y) / ROCK_CELL), (int)Math.Floor((box.Min.Z - origin.Z) / ROCK_CELL));
             gMax = new Vector3I((int)Math.Ceiling((box.Max.X - origin.X) / ROCK_CELL), (int)Math.Ceiling((box.Max.Y - origin.Y) / ROCK_CELL), (int)Math.Ceiling((box.Max.Z - origin.Z) / ROCK_CELL));
             return true;

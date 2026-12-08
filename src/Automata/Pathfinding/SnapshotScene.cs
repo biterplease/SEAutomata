@@ -13,7 +13,7 @@ namespace Automata.Pathfinding
     /// </summary>
     public struct SceneTrust
     {
-        public LocalScene.Entry Live;
+        public SceneEntry Live;
         public MyDynamicAABBTreeD Blocks;
         public int Version;
         public MatrixD World;
@@ -33,8 +33,8 @@ namespace Automata.Pathfinding
     {
         private const int TREE_FROM = 48;   // entries: from this many, Overlapping goes through a tree (fewer: a scan is faster)
 
-        private readonly List<LocalScene.Entry> live = new List<LocalScene.Entry>();
-        private readonly List<LocalScene.Entry> entries = new List<LocalScene.Entry>();
+        private readonly List<SceneEntry> live = new List<SceneEntry>();
+        private readonly List<SceneEntry> entries = new List<SceneEntry>();
         private readonly MyDynamicAABBTreeD tree = new MyDynamicAABBTreeD(new Vector3D(1.0), 1.0);
         private bool useTree;
         private int next;   // live entries whose tree is built so far
@@ -52,10 +52,10 @@ namespace Automata.Pathfinding
         }
 
         /// <summary>Main thread: the entries overlapping 'region' (looked up if not yet); trees built by <see cref="Step"/>.</summary>
-        public void Begin(LocalScene scene, BoundingBoxD region, int now)
+        public void Begin(ILiveScene scene, BoundingBoxD region, int now)
         {
             Clear();
-            scene.Ensure(BoundingSphereD.CreateFromBoundingBox(region), now);
+            scene.Ensure(new BoundingSphereD(region.Center, region.HalfExtents.Length()), now);
             scene.Overlapping(ref region, live, now);
         }
 
@@ -63,13 +63,13 @@ namespace Automata.Pathfinding
         /// Main thread: builds the block trees of the entries (the drone's own grids are not obstacles: left out) for up
         /// to 'budgetMs'; true when all are built. 'capture': then copies them for the worker (a warm-up only builds).
         /// </summary>
-        public bool Step(LocalScene scene, List<IMyCubeGrid> own, double budgetMs, System.Diagnostics.Stopwatch clock, bool capture = true)
+        public bool Step(ILiveScene scene, List<long> own, double budgetMs, System.Diagnostics.Stopwatch clock, bool capture = true)
         {
             double t0 = clock.Elapsed.TotalMilliseconds;
             while (next < live.Count)
             {
                 var e = live[next];
-                if (!e.Voxel && !(own != null && own.Contains(e.Grid)))
+                if (!e.Voxel && !(own != null && own.Contains(e.EntityId)))
                 {
                     double left = budgetMs - (clock.Elapsed.TotalMilliseconds - t0);
                     if (!scene.BuildStep(e, left > 0.05 ? left : 0.05, clock)) return false;   // (budget spent: on next tick)
@@ -81,17 +81,10 @@ namespace Automata.Pathfinding
                 for (int i = 0; i < live.Count; i++)
                 {
                     var e = live[i];
-                    if (e.Entity.MarkedForClose || e.Entity.Closed) continue;
-                    if (e.Voxel ? !PathfindingManager.IsAsteroid(e.Entity) : own != null && own.Contains(e.Grid)) continue;   // not obstacles
-                    var c = new LocalScene.Entry { Entity = e.Entity, Grid = e.Grid, Blocks = e.Blocks, Box = LocalScene.BroadBox(e.Entity),
-                                                   GridSize = e.GridSize, Source = e, Version = e.Version };
-                    if (e.Grid != null)
-                    {
-                        c.Inv = e.Grid.WorldMatrixNormalizedInv;
-                        c.World = e.Grid.WorldMatrix;
-                        c.Static = e.Grid.IsStatic;
-                    }
-                    entries.Add(c);
+                    if (e.Closed) continue;
+                    if (!e.Voxel && own != null && own.Contains(e.EntityId)) continue;   // not obstacles
+                    scene.Refresh(e);   // its box and matrices as they are now
+                    entries.Add(e.Snapshot());
                 }
                 useTree = entries.Count >= TREE_FROM;
                 if (useTree)
@@ -109,13 +102,13 @@ namespace Automata.Pathfinding
         public SceneTrust[] Trust()
         {
             int n = 0;
-            for (int i = 0; i < entries.Count; i++) if (entries[i].Grid != null && entries[i].Blocks != null) n++;
+            for (int i = 0; i < entries.Count; i++) if (!entries[i].Voxel && entries[i].Blocks != null) n++;
             var t = new SceneTrust[n];
             n = 0;
             for (int i = 0; i < entries.Count; i++)
             {
                 var c = entries[i];
-                if (c.Grid == null || c.Blocks == null) continue;
+                if (c.Voxel || c.Blocks == null) continue;
                 t[n++] = new SceneTrust { Live = c.Source, Blocks = c.Blocks, Version = c.Version, World = c.World };
             }
             return t;
@@ -124,7 +117,7 @@ namespace Automata.Pathfinding
         // ISceneView (the worker's side)
         public void Ensure(BoundingSphereD sphere, int now) { }
 
-        public void Overlapping(ref BoundingBoxD box, List<LocalScene.Entry> result, int now)
+        public void Overlapping(ref BoundingBoxD box, List<SceneEntry> result, int now)
         {
             result.Clear();
             if (useTree) { tree.OverlapAllBoundingBox(ref box, result, 0u, false); return; }
@@ -132,7 +125,7 @@ namespace Automata.Pathfinding
                 if (entries[i].Box.Intersects(box)) result.Add(entries[i]);
         }
 
-        public MyDynamicAABBTreeD BlocksOf(LocalScene.Entry e)
+        public MyDynamicAABBTreeD BlocksOf(SceneEntry e)
         {
             return e.Blocks;
         }

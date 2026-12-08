@@ -34,6 +34,20 @@ namespace Automata.Geometry
         public Vector3D Forward { get { return new Vector3D(-M31, -M32, -M33); } set { M31 = -value.X; M32 = -value.Y; M33 = -value.Z; } }
         public Vector3D Translation { get { return new Vector3D(M41, M42, M43); } set { M41 = value.X; M42 = value.Y; M43 = value.Z; } }
 
+        /// <summary>The matrix's vector for a grid direction (Forward, Up, ... rows; mirrors VRage's GetDirectionVector).</summary>
+        public Vector3D GetDirectionVector(Base6Directions.Direction d)
+        {
+            switch (d)
+            {
+                case Base6Directions.Direction.Forward: return Forward;
+                case Base6Directions.Direction.Backward: return Backward;
+                case Base6Directions.Direction.Left: return Left;
+                case Base6Directions.Direction.Right: return Right;
+                case Base6Directions.Direction.Up: return Up;
+                default: return Down;
+            }
+        }
+
         public static MatrixD CreateTranslation(Vector3D position)
         {
             MatrixD m = Identity;

@@ -20,9 +20,10 @@ namespace Automata.Pathfinding
         /// <summary>Hull box of the whole drone (mechanical group), controller frame.</summary>
         public BoundingBoxD LocalHull;
         /// <summary>The drone's own grids: never obstacles.</summary>
-        public List<IMyCubeGrid> OwnGrids;
-        public List<IMyCameraBlock> Cameras;
-        public List<IMySensorBlock> Sensors;
+        public List<long> OwnGrids;
+        /// <summary>The drone's cameras and sensors as captured for this query (working: functional and on, or asleep).</summary>
+        public List<SensorView> Cameras;
+        public List<SensorView> Sensors;
         /// <summary>Unit, away from the planet; zero in space.</summary>
         public Vector3D GravityUp;
         /// <summary>m kept between the hull and obstacles when placing detour points.</summary>
@@ -58,7 +59,7 @@ namespace Automata.Pathfinding
         public Vector3D EscapeCentre;
         public double EscapeBerth;
         /// <summary>A block (its cells) that is not an obstacle: the one being worked on.</summary>
-        public IMyCubeGrid IgnoreGrid;
+        public SceneEntry IgnoreGrid;
         public Vector3I IgnoreMin, IgnoreMax;
         /// <summary>The berth counts everywhere, also where the hull starts / ends (work site way in).</summary>
         public bool StrictEnds;
@@ -69,7 +70,7 @@ namespace Automata.Pathfinding
         /// through the swept box against the grid's physics (slopes, panels, thin models): only a ray hitting inside the
         /// block's cells blocks. Weld work sites (built neighbours of the block worked on). Null: cell boxes.
         /// </summary>
-        public IMyCubeGrid RealShapeGrid;
+        public SceneEntry RealShapeGrid;
         /// <summary>
         /// Set by Lazy Theta* when only a held attitude found a way (Controller then has that attitude): every leg of
         /// the route keeps it (AssignAttitudes), the turn to it is at the start.
@@ -102,16 +103,16 @@ namespace Automata.Pathfinding
         internal PathQuery Frozen()
         {
             PathQuery f = this;
-            if (OwnGrids != null) f.OwnGrids = new List<IMyCubeGrid>(OwnGrids);
+            if (OwnGrids != null) f.OwnGrids = new List<long>(OwnGrids);
             int ns = Sensors != null ? Sensors.Count : 0, nc = Cameras != null ? Cameras.Count : 0;
             f.SensorPos = new Vector3D[ns];
             f.SensorOn = new bool[ns];
             for (int i = 0; i < ns; i++)
-                if (f.SensorOn[i] = PathfindingManager.InstrumentOn(Sensors[i], SleepingIds)) f.SensorPos[i] = Sensors[i].GetPosition();
+                if (f.SensorOn[i] = PathfindingManager.InstrumentOn(Sensors[i], SleepingIds)) f.SensorPos[i] = Sensors[i].World.Translation;
             f.CameraWorld = new MatrixD[nc];
             f.CameraOn = new bool[nc];
             for (int i = 0; i < nc; i++)
-                if (f.CameraOn[i] = PathfindingManager.InstrumentOn(Cameras[i], SleepingIds)) f.CameraWorld[i] = Cameras[i].WorldMatrix;
+                if (f.CameraOn[i] = PathfindingManager.InstrumentOn(Cameras[i], SleepingIds)) f.CameraWorld[i] = Cameras[i].World;
             f.Sensors = null;
             f.Cameras = null;
             f.SleepingIds = null;
@@ -150,84 +151,37 @@ namespace Automata.Pathfinding
     public sealed partial class PathfindingManager
     {
 
-        public static PathfindingManager Instance { get; private set; }
+        /// <summary>The session's planner (the mod creates it on load, server only).</summary>
+        public static PathfindingManager Instance { get; set; }
 
         /// <summary>Shared memory of flown links (stage 2); null when not the server.</summary>
-        public RouteMemory Memory { get; private set; }
-        /// <summary>Directional flight lanes; null on clients.</summary>
-        public FlightLanes Lanes { get; private set; }
-        /// <summary>Asteroid area sweeps' orbits, mapped once per order for its drones; null on clients.</summary>
-        public SweepCache Sweeps { get; private set; }
-        internal LocalScene LiveScene { get { return liveScene; } }
+        public RouteMemory Memory { get; set; }
+        internal ILiveScene LiveScene { get { return liveScene; } }
+        /// <summary>The game (rays, gravity, planets, frame) as the planner asks it.</summary>
+        public IPathWorld World { get { return world; } }
         /// <summary>A worker's planner: set when the world unloads, its search stops at the next check.</summary>
         internal volatile bool CancelSearch;
         /// <summary>Queue of searches run on worker threads (Lazy Theta*); null when off (PathSearchWorkers = 0) or not the server.</summary>
-        public PathSearchQueue Searches { get; private set; }
-
-        public static void Load(PathfindingConfig config)
-        {
-            Instance = new PathfindingManager(config);
-            if (MyAPIGateway.Multiplayer == null || MyAPIGateway.Multiplayer.IsServer)
-            {
-                Instance.Memory = new RouteMemory(config.PathMemoryMaxNodes, config.PathMemoryMaxAgeHours);
-                Instance.Memory.Load(MyAPIGateway.Session != null ? MyAPIGateway.Session.GameplayFrameCounter : 0);
-            }
-            if (MyAPIGateway.Multiplayer == null || MyAPIGateway.Multiplayer.IsServer)
-            {
-                Instance.Lanes = new FlightLanes(config);
-                Instance.Lanes.Load(MyAPIGateway.Session != null ? MyAPIGateway.Session.GameplayFrameCounter : 0);
-                Instance.Sweeps = new SweepCache();
-                Instance.Sweeps.Load();
-            }
-            if (config.PathSearchWorkers > 0 && config.AllowLazyTheta && (MyAPIGateway.Multiplayer == null || MyAPIGateway.Multiplayer.IsServer))
-                Instance.Searches = new PathSearchQueue(Instance, config);
-            if (Log.DebugEnabled) Log.Debug("Pathfinding: chain straight line > {0} > {1} > repositioning", "memory", config.AllowLazyTheta ? "Lazy Theta*" : "(Lazy Theta* off)");
-        }
-
-        /// <summary>
-        /// A route request's lane step: a flight lane of the drone's network that fits start -> goal, and the slot in it its
-        /// size gets (FlightLanes.FindLane): its line appended to 'waypoints'. Wait: no sublane free at the entrance yet (the
-        /// drone holds outside and asks again). 'chain': the first lane of a way through several may be given ('hop': the
-        /// drone plans again at its end; 'leg.Trusted': its stretches need no checks). The drone only sees waypoints.
-        /// </summary>
-        public FlightLanes.Join LaneRoute(long owner, long droneId, Vector3D start, Vector3D goal, Vector3D hullHalf, List<Vector3D> waypoints,
-                                          bool chain, out FlightLanes.LaneLeg leg)
-        {
-            leg = new FlightLanes.LaneLeg { AB = true };
-            if (Lanes == null) return FlightLanes.Join.None;
-            return Lanes.FindLane(owner, droneId, start, goal, hullHalf, MyAPIGateway.Session.GameplayFrameCounter, waypoints, chain, out leg);
-        }
+        public PathSearchQueue Searches { get; set; }
 
         /// <summary>What blocks the straight stretch a -> b for the query's hull (null: nothing): a lane obstruction's kind.</summary>
-        public IMyEntity StretchObstacle(ref PathQuery q, Vector3D a, Vector3D b)
+        public SceneEntry StretchObstacle(ref PathQuery q, Vector3D a, Vector3D b)
         {
             Vector3D hit;
-            IMyEntity e;
+            SceneEntry e;
             return SegmentBlocked(ref q, a, b, 0.5, out hit, out e) ? e : null;
         }
 
-        /// <summary>World save (session SaveData): the memory goes to world storage.</summary>
-        public void SaveData()
+        /// <summary>World unload: stops the workers, drops the scene and the shape windows.</summary>
+        public void Unload()
         {
-            if (Memory != null) Memory.Save(frame);
-            if (Lanes != null) Lanes.Save(frame);
-            if (Sweeps != null) Sweeps.Save();
-        }
-
-        public static void Unload()
-        {
-            if (Instance != null)
-            {
-                if (Instance.Searches != null) Instance.Searches.Shutdown();
-                Instance.liveScene.Clear();
-                foreach (var g in Instance.gridShapes.Values) UnhookWindow(g);   // (the windows' own block hooks)
-                Instance.gridShapes.Clear();
-            }
-            Instance = null;
+            if (Searches != null) Searches.Shutdown();
+            if (liveScene != null) liveScene.Clear();
+            gridShapes.Clear();
         }
 
         private readonly PathfindingConfig config;
-        private readonly List<IHitInfo> hits = new List<IHitInfo>();
+        private readonly List<RayHit> hits = new List<RayHit>();
         private readonly List<Vector3D> points = new List<Vector3D>();
         private int raysLeft;           // this tick, for look-ahead checks
         private int planRays;           // rays (asteroids) spent by the current plan
@@ -235,7 +189,7 @@ namespace Automata.Pathfinding
         public int RealShapeRayBudget;
         /// <summary>Cell-box hits the real-shape check found clear / rays spent (for the log; reset by the caller).</summary>
         public int RealShapeClears, RealShapeRays;
-        private readonly HashSet<IMySlimBlock> realShapeCleared = new HashSet<IMySlimBlock>();   // this sweep's blocks found clear
+        private readonly HashSet<SceneBlock> realShapeCleared = new HashSet<SceneBlock>();   // this sweep's blocks found clear
         private int planChecks;         // scene checks (box sweeps, spheres) of the current plan
         private int blocksTested;       // block boxes tested exactly by the current plan
         private int unseen;             // stretches of the current PlanRoute the drone couldn't fully see
@@ -243,11 +197,12 @@ namespace Automata.Pathfinding
         public int UnseenStretches { get { return unseen; } set { unseen = value; } }
         private int planUnseen;         // same, the whole plan (BeginPlan)
         private int frame;
-        private readonly LocalScene liveScene;   // the game's scene (main thread); null in a worker's planner
+        private readonly ILiveScene liveScene;   // the game's scene (main thread); null in a worker's planner
+        private readonly IPathWorld world;       // rays, gravity, planets, frame (main thread only)
         private readonly ISceneView scene;       // what the checks read: liveScene, or a worker's snapshot of it
         private readonly bool offThread;         // a worker's planner: no rays, no log, nothing read from game objects
-        private readonly List<LocalScene.Entry> entryBuffer = new List<LocalScene.Entry>();
-        private readonly List<IMySlimBlock> slimBuffer = new List<IMySlimBlock>();
+        private readonly List<SceneEntry> entryBuffer = new List<SceneEntry>();
+        private readonly List<SceneBlock> slimBuffer = new List<SceneBlock>();
         private readonly System.Diagnostics.Stopwatch watch = new System.Diagnostics.Stopwatch();
         private int lookups0, trees0, indexed0;     // scene counters at BeginPlan
         private double build0;
@@ -277,10 +232,10 @@ namespace Automata.Pathfinding
                 // way, the ways the hull's box lies along them (level: its up the vertical one). Hovering turned anyhow 49 m
                 // from its dock, the corridor's start "was inside" a truss in that attitude: no route home, ever
                 var hb = LastHitBlock;
-                var sg = hb != null ? hb.CubeGrid : null;
-                if (sg != null && sg.IsStatic)
+                var sg = hb != null ? hb.Grid : null;
+                if (sg != null && sg.Static)
                 {
-                    MatrixD gm = sg.WorldMatrix;
+                    MatrixD gm = sg.World;
                     for (int fa = 0; fa < 3; fa++)
                         for (int ua = 0; ua < 3; ua++)
                         {
@@ -352,24 +307,23 @@ namespace Automata.Pathfinding
         }
 
         /// <summary>"subtype at cell of grid name" for the logs.</summary>
-        public static string Describe(IMySlimBlock b)
+        public static string Describe(SceneBlock b)
         {
-            if (b == null) return Loc.T(MyStrings.Common_Something);
-            return Loc.F(MyStrings.Common_AtOf, BlockName(b), b.Min, b.CubeGrid != null ? b.CubeGrid.DisplayName : "?");
+            if (b == null) return Text.T(CoreStrings.Common_Something);
+            return Text.F(CoreStrings.Common_AtOf, BlockName(b), b.Min, b.Grid != null ? b.Grid.Name : "?");
         }
 
         /// <summary>A block's subtype for the logs; blocks with none (the vanilla hangar door): its type.</summary>
-        public static string BlockName(IMySlimBlock b)
+        public static string BlockName(SceneBlock b)
         {
             if (b == null) return "?";
-            var id = b.BlockDefinition.Id;
-            return !string.IsNullOrEmpty(id.SubtypeName) ? id.SubtypeName : id.TypeId.ToString().Replace("MyObjectBuilder_", "");
+            return b.Name ?? "?";
         }
 
         /// <summary>The block the last SegmentBlocked / HullSpaceFree hit (null: none / an asteroid). For the logs.</summary>
-        public IMySlimBlock LastHitBlock { get; private set; }
+        public SceneBlock LastHitBlock { get; private set; }
         /// <summary>What the last failed plan couldn't get past (the goal taken, no way around it); null: nothing in particular.</summary>
-        public IMyEntity LastBlocker { get; private set; }
+        public SceneEntry LastBlocker { get; private set; }
 
         private const double TERRAIN_END_MARGIN = 15.0; // m at each end of a leg not checked for terrain (work near ground)
         private const double CRUISE_ALTITUDE = 50.0;    // m above the terrain long flights in gravity cruise at (take-off straight up, landing straight down)
@@ -394,17 +348,20 @@ namespace Automata.Pathfinding
         private const double CORNER_CUT_SHARE = 0.4;         // ...and at most this share of each neighbouring leg
         private const double CORNER_LEG_MIN = 2;             // m: shorter legs keep their corner
 
-        private PathfindingManager(PathfindingConfig config)
+        /// <summary>The main thread's planner over the live scene and the game.</summary>
+        public PathfindingManager(PathfindingConfig config, ILiveScene liveScene, IPathWorld world)
         {
             this.config = config;
-            liveScene = new LocalScene();
+            this.liveScene = liveScene;
+            this.world = world;
             scene = liveScene;
         }
 
         /// <summary>A planner for searches on a worker thread: reads its snapshot and the query only (see PathSearchQueue).</summary>
-        internal PathfindingManager(PathfindingConfig config, SnapshotScene snapshot)
+        internal PathfindingManager(PathfindingConfig config, SnapshotScene snapshot, IPathWorld world)
         {
             this.config = config;
+            this.world = world;
             scene = snapshot;
             offThread = true;
         }
@@ -413,15 +370,11 @@ namespace Automata.Pathfinding
         public void Update()
         {
             raysLeft = config.RaysPerTick;
-            frame = MyAPIGateway.Session.GameplayFrameCounter;
+            frame = world.Frame;
             liveScene.Update(frame);
             if (Searches != null) Searches.Update(frame);
             if (Memory != null) Memory.Update(frame);
             ShapesUpdate();
-            if (Lanes != null)
-            {
-                Lanes.Update(frame);
-            }
         }
 
         #region Instruments (simulated)
@@ -469,7 +422,7 @@ namespace Automata.Pathfinding
                 }
                 else if (q.Sensors != null)
                     for (int i = 0; i < q.Sensors.Count; i++)
-                        if (InstrumentOn(q.Sensors[i], q.SleepingIds)) SphereSpan(a, dir, len, q.Sensors[i].GetPosition(), sensorRange);
+                        if (InstrumentOn(q.Sensors[i], q.SleepingIds)) SphereSpan(a, dir, len, q.Sensors[i].World.Translation, sensorRange);
             }
             else HullSpan(ref q, a, dir, len, sensorRange);
             if (config.RequireCamerasForPathfinding())
@@ -487,7 +440,7 @@ namespace Automata.Pathfinding
                     for (int i = 0; i < q.Cameras.Count; i++)
                     {
                         if (!InstrumentOn(q.Cameras[i], q.SleepingIds)) continue;
-                        MatrixD m = q.Cameras[i].WorldMatrix;
+                        MatrixD m = q.Cameras[i].World;
                         ConeSpan(a, dir, len, m.Translation, m.Forward, m.Right, m.Up, camRange);
                     }
             }
@@ -595,9 +548,10 @@ namespace Automata.Pathfinding
         }
 
         /// <summary>Functional and switched on (or switched off by the dock routine: 'sleeping', may be null).</summary>
-        public static bool InstrumentOn(IMyFunctionalBlock b, List<long> sleeping)
+        /// <summary>A camera / sensor that counts: working when captured (the capture counts the asleep ones as on).</summary>
+        public static bool InstrumentOn(SensorView b, List<long> sleeping)
         {
-            return b != null && !b.Closed && b.IsFunctional && (b.Enabled || (sleeping != null && sleeping.Contains(b.EntityId)));
+            return b.Working;
         }
         #endregion
 
@@ -608,7 +562,7 @@ namespace Automata.Pathfinding
         /// <summary>Blocks the hull already overlapped at a segment's start that it moved away from (diagnostics).</summary>
         public int StartContactsLeft;
 
-        public bool SegmentBlocked(ref PathQuery q, Vector3D a, Vector3D b, double skipStart, out Vector3D hit, out IMyEntity hitEntity)
+        public bool SegmentBlocked(ref PathQuery q, Vector3D a, Vector3D b, double skipStart, out Vector3D hit, out SceneEntry hitEntity)
         {
             return SegmentBlocked(ref q, ref q.Controller, a, b, skipStart, out hit, out hitEntity);
         }
@@ -624,7 +578,7 @@ namespace Automata.Pathfinding
         /// planets (terrain is handled separately) are not obstacles. 'hit': where the obstacle starts along a -> b.
         /// </summary>
         public bool SegmentBlocked(ref PathQuery q, ref MatrixD attitude, Vector3D a, Vector3D b, double skipStart,
-                                   out Vector3D hit, out IMyEntity hitEntity, bool extendPastEnd = true, bool frontBerth = true)
+                                   out Vector3D hit, out SceneEntry hitEntity, bool extendPastEnd = true, bool frontBerth = true)
         {
             hit = Vector3D.Zero;
             hitEntity = null;
@@ -665,8 +619,8 @@ namespace Automata.Pathfinding
             Quaternion orientation = Quaternion.CreateFromRotationMatrix(axes);
             double chunk = Math.Max(SWEEP_CHUNK_MIN, 2 * (Math.Max(s1, s2) + berth));
             double best = double.MaxValue;
-            IMyEntity bestEntity = null;
-            IMySlimBlock bestBlock = null;
+            SceneEntry bestEntity = null;
+            SceneBlock bestBlock = null;
             bool voxels = false;
             for (double c0 = t0; c0 < t1 && best == double.MaxValue; c0 += chunk)
             {
@@ -682,7 +636,7 @@ namespace Automata.Pathfinding
                 {
                     var entry = entryBuffer[i];
                     if (entry.Voxel) { voxels = true; continue; }
-                    var grid = entry.Grid;
+                    var grid = entry;
                     if (IsOwn(ref q, grid)) continue;
                     if (trustSeg >= 0 && acceptTrust.Contains(entry)) continue;   // unchanged since the worker checked this stretch against it
                     var blocks = scene.BlocksOf(entry);
@@ -696,7 +650,7 @@ namespace Automata.Pathfinding
                     {
                         var slim = slimBuffer[k];
                         if (Ignored(ref q, grid, slim)) continue;
-                        BoundingBoxD box = LocalScene.BlockBox(slim, entry.GridSize);
+                        BoundingBoxD box = slim.Box(entry.GridSize);
                         blocksTested++;
                         if (!wl.Intersects(ref box)) continue;
                         // An open door / gate: its cells span the doorway, so its box would close it; checked with rays
@@ -730,7 +684,7 @@ namespace Automata.Pathfinding
                         }
                         // Real shapes: a static grid's block (not a door: its own rays) is in the way only if its voxels
                         // reach into the sweep (PathfindingManager.Shapes: measured once per kind of block, no rays here)
-                        if (t < best && shapeConfirm && entry.Static && !(slim.FatBlock is IMyDoor))
+                        if (t < best && shapeConfirm && entry.Static && !slim.Has(SceneBlockFlags.Door))
                         {
                             bool inWay = endsZone ? ShapeBlocks(entry, slim, ref tl) : ShapeBlocks(entry, slim, ref wl);
 #if PERF
@@ -743,7 +697,7 @@ namespace Automata.Pathfinding
                             best = t;
                             bestEntity = grid;
                             bestBlock = slim;
-                            if (!entry.Static || slim.FatBlock is IMyDoor) planHitDynamic = true;
+                            if (!entry.Static || slim.Has(SceneBlockFlags.Door)) planHitDynamic = true;
                         }
                     }
                     slimBuffer.Clear();
@@ -763,8 +717,8 @@ namespace Automata.Pathfinding
             if (doorBlocks.Count > 0)
             {
                 double td;
-                IMyCubeGrid dg;
-                IMySlimBlock db;
+                SceneEntry dg;
+                SceneBlock db;
                 if (DoorRaysBlocked(a0, dir, t0, t1, side1, s1 + berth, side2, s2 + berth, out td, out dg, out db) && td < best)
                 {
                     best = td;
@@ -779,7 +733,7 @@ namespace Automata.Pathfinding
             {
                 // Asteroids: the hull-sized ray bundle, only where there is one
                 Vector3D vh;
-                IMyEntity ve;
+                SceneEntry ve;
                 if (RaySegmentBlocked(ref q, ref attitude, a, b, skipStart, out vh, out ve, extendPastEnd, frontBerth, true))
                 {
                     double t = Vector3D.Dot(vh - a, dir);
@@ -792,8 +746,8 @@ namespace Automata.Pathfinding
             LastHitBlock = bestBlock;
 #if PERF
             if (!offThread)
-                RouteStats.Refused(bestBlock != null ? (bestBlock.CubeGrid.IsStatic && !(bestBlock.FatBlock is IMyDoor) ? RouteStats.BY_STATIC : RouteStats.BY_OTHER)
-                                   : bestEntity != null && IsAsteroid(bestEntity) ? RouteStats.BY_ROCK : RouteStats.BY_OTHER);
+                RouteStats.Refused(bestBlock != null ? (bestBlock.Grid.Static && !bestBlock.Has(SceneBlockFlags.Door) ? RouteStats.BY_STATIC : RouteStats.BY_OTHER)
+                                   : bestEntity != null && bestEntity.Voxel ? RouteStats.BY_ROCK : RouteStats.BY_OTHER);
 #endif
             return true;
         }
@@ -807,7 +761,7 @@ namespace Automata.Pathfinding
         /// along it blocked).
         /// </summary>
         private bool RaySegmentBlocked(ref PathQuery q, ref MatrixD attitude, Vector3D a, Vector3D b, double skipStart,
-                                       out Vector3D hit, out IMyEntity hitEntity, bool extendPastEnd, bool frontBerth, bool voxelsOnly)
+                                       out Vector3D hit, out SceneEntry hitEntity, bool extendPastEnd, bool frontBerth, bool voxelsOnly)
         {
             hit = Vector3D.Zero;
             hitEntity = null;
@@ -878,7 +832,7 @@ namespace Automata.Pathfinding
         // One ray of a bundle: from a + o along dir for 'end' m; 'voxels': asteroid hits only, else other obstacles only.
         // Hits nearer than 'zoneLo' or farther than 'zoneHi' along it don't count (the berth near the ends).
         private void BundleRay(ref PathQuery q, Vector3D a, Vector3D o, Vector3D dir, double end, double skipStart, bool voxels,
-                               double zoneLo, double zoneHi, ref double best, ref Vector3D hit, ref IMyEntity hitEntity)
+                               double zoneLo, double zoneHi, ref double best, ref Vector3D hit, ref SceneEntry hitEntity)
         {
             Vector3D from = a + o, to = a + o + dir * end;
             hits.Clear();
@@ -886,15 +840,15 @@ namespace Automata.Pathfinding
 #if PERF
             long rayT0 = RouteStats.Now();
 #endif
-            MyAPIGateway.Physics.CastRay(from, to, hits);
+            world.CastRay(from, to, hits);
 #if PERF
             RouteStats.Ray(RouteStats.RAY_PLAN, rayT0);
 #endif
             for (int i = 0; i < hits.Count; i++)
             {
-                var e = hits[i].HitEntity;
-                if (e == null || !IsObstacle(ref q, e)) continue;
-                if (IsAsteroid(e.GetTopMostParent()) != voxels) continue;
+                RayHit h = hits[i];
+                if (!IsObstacle(ref q, ref h)) continue;
+                if ((h.Kind == HitKind.Asteroid) != voxels) continue;
                 if (voxels)
                 {
                     // From inside rock (a ray starting in the drone's own bore / the rock its box is in): the far side's
@@ -907,12 +861,12 @@ namespace Automata.Pathfinding
                 if (t < skipStart || t >= best || t < zoneLo || t > zoneHi) continue;
                 best = t;
                 hit = a + dir * (t + Vector3D.Dot(o, dir));   // along the path of the controller
-                hitEntity = e.GetTopMostParent();
+                hitEntity = world.EntryOf(h.EntityId);
             }
             hits.Clear();
         }
 
-        private readonly List<LocalScene.Entry> rockEntries = new List<LocalScene.Entry>();
+        private readonly List<SceneEntry> rockEntries = new List<SceneEntry>();
 
         // Asteroid rock possibly near the volume swept from c + dir t0 to c + dir t1, 'w' m around the line (the voxel
         // storage's own test, no voxels read: its box is the asteroid's whole storage cube, the rock is in its middle)
@@ -928,34 +882,36 @@ namespace Automata.Pathfinding
                 scene.Overlapping(ref box, rockEntries, frame);
                 bool rock = false;
                 for (int i = 0; i < rockEntries.Count && !rock; i++)
-                    rock = rockEntries[i].Voxel && RockPossible(rockEntries[i].Entity as MyVoxelBase, ref box);
+                    rock = rockEntries[i].Voxel && RockPossible(rockEntries[i], ref box);
                 rockEntries.Clear();
                 if (rock) return true;
             }
             return false;
         }
 
-        private static bool IsObstacle(ref PathQuery q, IMyEntity e)
+        private static bool IsObstacle(ref PathQuery q, ref RayHit h)
         {
-            var top = e.GetTopMostParent();
-            if (top is IMyCharacter || top is IMyFloatingObject) return false;
-            var voxel = top as MyVoxelBase;
-            if (voxel != null && !IsAsteroid(voxel)) return false;   // planets (and their physics pieces): terrain checks
-            var grid = top as IMyCubeGrid;
-            if (grid != null && (grid.Physics == null || IsOwn(ref q, grid))) return false;
-            return true;
+            if (h.Kind == HitKind.Asteroid) return true;
+            if (h.Kind != HitKind.Grid) return false;   // characters, floating objects; planets: terrain checks
+            return h.HasPhysics && !(q.OwnGrids != null && q.OwnGrids.Contains(h.EntityId));
         }
 
-        /// <summary>A voxel map that isn't (part of) a planet.</summary>
-        public static bool IsAsteroid(IMyEntity e)
+        /// <summary>An asteroid entry (planets aren't scene entries: the terrain checks handle them).</summary>
+        public static bool IsAsteroid(SceneEntry e)
         {
-            var v = e as MyVoxelBase;
-            return v != null && !(v is MyPlanet) && !(v.RootVoxel is MyPlanet);
+            return e != null && e.Voxel;
         }
 
-        private static bool IsOwn(ref PathQuery q, IMyCubeGrid grid)
+        private static bool IsOwn(ref PathQuery q, SceneEntry grid)
         {
-            return q.OwnGrids != null && q.OwnGrids.Contains(grid);
+            return grid != null && q.OwnGrids != null && q.OwnGrids.Contains(grid.EntityId);
+        }
+
+        /// <summary>The grid cell holding world point <paramref name="p"/> (the game's WorldToGridInteger).</summary>
+        internal static Vector3I CellOf(SceneEntry grid, Vector3D p)
+        {
+            Vector3D l = Vector3D.Transform(p, grid.Inv) / grid.GridSize;
+            return new Vector3I((int)Math.Round(l.X), (int)Math.Round(l.Y), (int)Math.Round(l.Z));
         }
 
         // The block the drone works on (its cells): not an obstacle to the way in
@@ -966,7 +922,7 @@ namespace Automata.Pathfinding
         /// across the cross-section, against the physics; clear when none hits this grid inside the block's cells. Out
         /// of ray budget: not clear (the cell box counts).
         /// </summary>
-        private bool RealShapeClear(IMyCubeGrid grid, ref BoundingBoxD box, ref MatrixD inv, Vector3D a0, Vector3D dir, double t0, double t1,
+        private bool RealShapeClear(SceneEntry grid, ref BoundingBoxD box, ref MatrixD inv, Vector3D a0, Vector3D dir, double t0, double t1,
                                     Vector3D side1, double h1, Vector3D side2, double h2)
         {
             if (t1 <= t0) return true;
@@ -980,7 +936,7 @@ namespace Automata.Pathfinding
 
         // An n1 x n2 grid of rays over u0..u1 (along side1) x v0..v1 (side2), along a0 + dir * t0..t1: none hits 'grid'
         // inside the block's cells?
-        private bool RayGridClear(IMyCubeGrid grid, ref BoundingBoxD box, ref MatrixD inv, Vector3D a0, Vector3D dir, double t0, double t1,
+        private bool RayGridClear(SceneEntry grid, ref BoundingBoxD box, ref MatrixD inv, Vector3D a0, Vector3D dir, double t0, double t1,
                                   Vector3D side1, double u0, double u1, int n1, Vector3D side2, double v0, double v1, int n2)
         {
             BoundingBoxD cells = box.GetInflated(0.02);
@@ -995,14 +951,13 @@ namespace Automata.Pathfinding
 #if PERF
                     long rayT0 = RouteStats.Now();
 #endif
-                    MyAPIGateway.Physics.CastRay(o + dir * t0, o + dir * t1, hits);
+                    world.CastRay(o + dir * t0, o + dir * t1, hits);
 #if PERF
                     RouteStats.Ray(RouteStats.RAY_SHAPE, rayT0);
 #endif
                     for (int k = 0; k < hits.Count; k++)
                     {
-                        var e = hits[k].HitEntity;
-                        if (e == null || e.GetTopMostParent() != grid) continue;
+                        if (hits[k].EntityId != grid.EntityId) continue;
                         Vector3D p = Vector3D.Transform(hits[k].Position, inv);
                         if (cells.Contains(p) != ContainmentType.Disjoint) { hits.Clear(); return false; }
                     }
@@ -1012,7 +967,7 @@ namespace Automata.Pathfinding
             return true;
         }
 
-        private static bool Ignored(ref PathQuery q, IMyCubeGrid grid, IMySlimBlock b)
+        private static bool Ignored(ref PathQuery q, SceneEntry grid, SceneBlock b)
         {
             if (q.IgnoreGrid == null || grid != q.IgnoreGrid) return false;
             Vector3I min = b.Min, max = b.Max;
@@ -1027,16 +982,15 @@ namespace Automata.Pathfinding
             return new MyOrientedBoundingBoxD(Vector3D.Transform(box.Center, inv), box.HalfExtent, Quaternion.CreateFromRotationMatrix(rot));
         }
 
-        private readonly List<IMySlimBlock> doorBlocks = new List<IMySlimBlock>();
-        private readonly List<IMyCubeGrid> doorGrids = new List<IMyCubeGrid>();
+        private readonly List<SceneBlock> doorBlocks = new List<SceneBlock>();
+        private readonly List<SceneEntry> doorGrids = new List<SceneEntry>();
         private const double DOOR_RAY_SPACING = 0.75;   // m between the rays across the hull (its edges always get one)
         private const int DOOR_RAYS_MAX = 12;           // per side
 
         /// <summary>A door, hangar door or gate that is fully open: passable where its model is open (rays decide).</summary>
-        public static bool IsOpenDoor(IMySlimBlock slim)
+        public static bool IsOpenDoor(SceneBlock slim)
         {
-            var door = slim != null ? slim.FatBlock as IMyDoor : null;
-            return door != null && door.Status == Sandbox.ModAPI.Ingame.DoorStatus.Open;
+            return slim != null && slim.Has(SceneBlockFlags.Door) && slim.Has(SceneBlockFlags.DoorOpen);
         }
 
         /// <summary>
@@ -1045,7 +999,7 @@ namespace Automata.Pathfinding
         /// (their frame), the doorway itself doesn't. 't': where the first hit is along 'dir'.
         /// </summary>
         private bool DoorRaysBlocked(Vector3D a0, Vector3D dir, double t0, double t1, Vector3D side1, double h1, Vector3D side2, double h2,
-                                     out double t, out IMyCubeGrid grid, out IMySlimBlock block)
+                                     out double t, out SceneEntry grid, out SceneBlock block)
         {
             t = double.MaxValue;
             grid = null;
@@ -1063,18 +1017,18 @@ namespace Automata.Pathfinding
 #if PERF
                     long rayT0 = RouteStats.Now();
 #endif
-                    MyAPIGateway.Physics.CastRay(from, to, hits);
+                    world.CastRay(from, to, hits);
 #if PERF
                     RouteStats.Ray(RouteStats.RAY_PLAN, rayT0);
 #endif
                     for (int k = 0; k < hits.Count; k++)
                     {
-                        var g = hits[k].HitEntity != null ? hits[k].HitEntity.GetTopMostParent() as IMyCubeGrid : null;
+                        if (hits[k].Kind != HitKind.Grid) continue;
+                        SceneEntry g = null;
+                        for (int gi = 0; gi < doorGrids.Count; gi++) if (doorGrids[gi].EntityId == hits[k].EntityId) { g = doorGrids[gi]; break; }
                         if (g == null) continue;
-                        int gi = doorGrids.IndexOf(g);
-                        if (gi < 0) continue;
                         // The block hit: just inside the surface
-                        var slim = g.GetCubeBlock(g.WorldToGridInteger(hits[k].Position + dir * 0.05));
+                        var slim = world.BlockAt(g, CellOf(g, hits[k].Position + dir * 0.05));
                         if (slim == null || !doorBlocks.Contains(slim)) continue;
                         double along = Vector3D.Dot(hits[k].Position - a0, dir);
                         if (along < t) { t = along; grid = g; block = slim; }
@@ -1109,7 +1063,7 @@ namespace Automata.Pathfinding
                 }
                 else if (q.Sensors != null)
                     for (int i = 0; i < q.Sensors.Count; i++)
-                        if (InstrumentOn(q.Sensors[i], q.SleepingIds) && Vector3D.DistanceSquared(p, q.Sensors[i].GetPosition()) <= sensorRange * sensorRange) return true;
+                        if (InstrumentOn(q.Sensors[i], q.SleepingIds) && Vector3D.DistanceSquared(p, q.Sensors[i].World.Translation) <= sensorRange * sensorRange) return true;
             }
             else
             {
@@ -1137,7 +1091,7 @@ namespace Automata.Pathfinding
                     for (int i = 0; i < q.Cameras.Count; i++)
                     {
                         if (!InstrumentOn(q.Cameras[i], q.SleepingIds)) continue;
-                        MatrixD m = q.Cameras[i].WorldMatrix;
+                        MatrixD m = q.Cameras[i].World;
                         if (InCone(p, m.Translation, m.Forward, m.Right, m.Up, camRange)) return true;
                     }
                 return false;
@@ -1202,9 +1156,9 @@ namespace Automata.Pathfinding
             blocker = null;
             if (max <= 0) return 0;
             Vector3D hit;
-            IMyEntity e;
+            SceneEntry e;
             if (!SegmentBlocked(ref q, ref attitude, from, from + dir * max, 0, out hit, out e)) return max;
-            blocker = Describe(LastHitBlock) ?? (e != null ? e.DisplayName : "?");
+            blocker = Describe(LastHitBlock) ?? (e != null ? e.Name : "?");
             return MathHelper.Clamp(Vector3D.Dot(hit - from, dir) - HullHalfSizeAlong(ref q, ref attitude, dir) - margin, 0, max);
         }
 
@@ -1304,13 +1258,13 @@ namespace Automata.Pathfinding
                 var entry = entryBuffer[i];
                 if (entry.Voxel)
                 {
-                    if (voxels && Seen(ref q, box.Center) && RockInBox(entry.Entity as MyVoxelBase, ref box)) free = false;
+                    if (voxels && Seen(ref q, box.Center) && RockInBox(entry, ref box)) free = false;
                     continue;
                 }
-                if (IsOwn(ref q, entry.Grid)) continue;
+                if (IsOwn(ref q, entry)) continue;
                 var blocks = scene.BlocksOf(entry);
                 if (blocks == null) continue;
-                var grid = entry.Grid;
+                var grid = entry;
                 MatrixD inv = entry.Inv;
                 MyOrientedBoundingBoxD local = ToLocal(ref box, ref inv);
                 BoundingBoxD lb = local.GetAABB();
@@ -1319,15 +1273,15 @@ namespace Automata.Pathfinding
                 {
                     var slim = slimBuffer[k];
                     if (Ignored(ref q, grid, slim)) continue;
-                    BoundingBoxD bb = LocalScene.BlockBox(slim, entry.GridSize);
+                    BoundingBoxD bb = slim.Box(entry.GridSize);
                     blocksTested++;
                     if (!local.Intersects(ref bb)) continue;
                     if (!Seen(ref q, Vector3D.Transform(bb.Center, entry.World))) continue;
                     // (real shapes: a static grid's block counts where its voxels are, not its whole cell)
-                    if (shapes && entry.Static && !(slim.FatBlock is IMyDoor) && !ShapeBlocks(entry, slim, ref local)) continue;
+                    if (shapes && entry.Static && !slim.Has(SceneBlockFlags.Door) && !ShapeBlocks(entry, slim, ref local)) continue;
                     free = false;
                     LastHitBlock = slim;
-                    if (!entry.Static || slim.FatBlock is IMyDoor) planHitDynamic = true;
+                    if (!entry.Static || slim.Has(SceneBlockFlags.Door)) planHitDynamic = true;
                     break;
                 }
                 slimBuffer.Clear();
@@ -1354,14 +1308,13 @@ namespace Automata.Pathfinding
 #if PERF
                 long rayT0 = RouteStats.Now();
 #endif
-                MyAPIGateway.Physics.CastRay(centre, centre + d * seen, hits);
+                world.CastRay(centre, centre + d * seen, hits);
 #if PERF
                 RouteStats.Ray(RouteStats.RAY_PLAN, rayT0);
 #endif
                 for (int i = 0; i < hits.Count; i++)
                 {
-                    var e = hits[i].HitEntity;
-                    if (e != null && IsAsteroid(e.GetTopMostParent())) { hits.Clear(); return false; }
+                    if (hits[i].Kind == HitKind.Asteroid) { hits.Clear(); return false; }
                 }
             }
             hits.Clear();
@@ -1399,13 +1352,13 @@ namespace Automata.Pathfinding
                 var entry = entryBuffer[i];
                 if (entry.Voxel)
                 {
-                    if (voxels && Seen(ref q, centre) && RockInSphere(entry.Entity as MyVoxelBase, centre, radius)) free = false;
+                    if (voxels && Seen(ref q, centre) && RockInSphere(entry, centre, radius)) free = false;
                     continue;
                 }
-                if (IsOwn(ref q, entry.Grid)) continue;
+                if (IsOwn(ref q, entry)) continue;
                 var blocks = scene.BlocksOf(entry);
                 if (blocks == null) continue;
-                var grid = entry.Grid;
+                var grid = entry;
                 MatrixD inv = entry.Inv;
                 var local = new BoundingSphereD(Vector3D.Transform(centre, inv), radius);
                 blocks.OverlapAllBoundingSphere(ref local, slimBuffer, true);
@@ -1413,13 +1366,13 @@ namespace Automata.Pathfinding
                 {
                     var slim = slimBuffer[k];
                     if (Ignored(ref q, grid, slim)) continue;
-                    BoundingBoxD box = LocalScene.BlockBox(slim, entry.GridSize);
+                    BoundingBoxD box = slim.Box(entry.GridSize);
                     blocksTested++;
                     if (!box.Intersects(ref local)) continue;
                     if (!Seen(ref q, Vector3D.Transform(box.Center, entry.World))) continue;
                     free = false;
                     LastHitBlock = slim;
-                    if (!entry.Static || slim.FatBlock is IMyDoor) planHitDynamic = true;
+                    if (!entry.Static || slim.Has(SceneBlockFlags.Door)) planHitDynamic = true;
                     break;
                 }
                 slimBuffer.Clear();
@@ -1444,11 +1397,11 @@ namespace Automata.Pathfinding
             // The 5 grid rays always; the rock bundle (up to 17 more) only near an asteroid's rock: charged as cast
             if (raysLeft < Math.Min(LOOKAHEAD_RAYS_RESERVE, config.RaysPerTick)) return false;
             int before = planRays;
-            IMyEntity e;
+            SceneEntry e;
             bool blocked = RaySegmentBlocked(ref q, ref attitude, from, to, 0.5, out hit, out e, false, false, false);
             raysLeft -= Math.Max(1, planRays - before);
             if (!blocked) return false;
-            if (!(e is IMyCubeGrid)) return true;
+            if (!(e is SceneEntry)) return true;
             // A grid: confirmed by the scene check the routes were planned with (same rules where the drone already
             // is), so a route the planner accepted isn't refused here over and over
             return SegmentBlocked(ref q, ref attitude, from, to, 0.5, out hit, out e, false);
@@ -1461,7 +1414,7 @@ namespace Automata.Pathfinding
         /// rock too when 'rock' (a second bundle: the map is coarse; planet voxels never). Rationed like CheckAhead (false
         /// when the tick's rays are spent).
         /// </summary>
-        public bool EntitiesAhead(ref PathQuery q, ref MatrixD attitude, Vector3D from, Vector3D to, out Vector3D hit, out IMyEntity hitEntity,
+        public bool EntitiesAhead(ref PathQuery q, ref MatrixD attitude, Vector3D from, Vector3D to, out Vector3D hit, out SceneEntry hitEntity,
                                   bool rock = false)
         {
             hit = Vector3D.Zero;
@@ -1499,18 +1452,18 @@ namespace Automata.Pathfinding
         /// Terrain (the closest planet's surface) closer than 'need' below the segment a -> b (samples every 5 m)?
         /// 'hit': the first sample too low. In flight: planets are no ray obstacles, so the look-ahead checks this.
         /// </summary>
-        public static bool TerrainTooClose(Vector3D a, Vector3D b, double need, out Vector3D hit)
+        public bool TerrainTooClose(Vector3D a, Vector3D b, double need, out Vector3D hit)
         {
             hit = Vector3D.Zero;
-            var planet = MyGamePruningStructure.GetClosestPlanet(a);
+            var planet = world.ClosestPlanet(a);
             if (planet == null) return false;
-            Vector3D c = planet.PositionComp.GetPosition();
+            Vector3D c = planet.Center;
             double len = Vector3D.Distance(a, b);
             int n = Math.Min(200, Math.Max(1, (int)Math.Ceiling(len / 5)));
             for (int i = 0; i <= n; i++)
             {
                 Vector3D p = a + (b - a) * ((double)i / n);
-                Vector3D s = planet.GetClosestSurfacePointGlobal(ref p);
+                Vector3D s = planet.GetClosestSurfacePointGlobal(p);
                 if (Vector3D.Distance(p, c) - Vector3D.Distance(s, c) < need) { hit = p; return true; }
             }
             return false;
@@ -1521,11 +1474,11 @@ namespace Automata.Pathfinding
         /// drone sees), not rationed like the look-ahead. Grids that aren't moving are confirmed by the scene check the
         /// route was planned with; moving ones (another drone) count as they are.
         /// </summary>
-        public bool LegRaysBlocked(ref PathQuery q, ref MatrixD attitude, Vector3D from, Vector3D to, out Vector3D hit, out IMyEntity hitEntity)
+        public bool LegRaysBlocked(ref PathQuery q, ref MatrixD attitude, Vector3D from, Vector3D to, out Vector3D hit, out SceneEntry hitEntity)
         {
             if (!RaySegmentBlocked(ref q, ref attitude, from, to, 0.5, out hit, out hitEntity, false, false, false)) return false;
-            var grid = hitEntity as IMyCubeGrid;
-            if (grid == null || (grid.Physics != null && grid.Physics.LinearVelocity.LengthSquared() > 0.25)) return true;
+            var grid = hitEntity;
+            if (grid == null || grid.Voxel || (grid.HasPhysics && grid.LinearVelocity.LengthSquared() > 0.25)) return true;
             return SegmentBlocked(ref q, ref attitude, from, to, 0.5, out hit, out hitEntity, false);
         }
 
@@ -1585,8 +1538,8 @@ namespace Automata.Pathfinding
             public int Sig, Attitude, Frame, Ttl, Version;
             public Vector3D Start, Goal;
             public string Why;
-            public IMyEntity Blocker;
-            public IMySlimBlock HitBlock;
+            public SceneEntry Blocker;
+            public SceneBlock HitBlock;
         }
         private readonly List<FailedRoute> failedRoutes = new List<FailedRoute>();
         /// <summary>For the logs: plans answered from the failed-route cache.</summary>
@@ -1634,7 +1587,7 @@ namespace Automata.Pathfinding
         // AcceptSearch: the worker's answer being checked (its doors, the grids it read unchanged), the stretch of it
         // SegmentBlocked is checking (-1: none / not one of the worker's)
         private PathSearchResult acceptResult;
-        private readonly HashSet<LocalScene.Entry> acceptTrust = new HashSet<LocalScene.Entry>();
+        private readonly HashSet<SceneEntry> acceptTrust = new HashSet<SceneEntry>();
         private int trustSeg = -1;
         // A worker: the stretch of its answer its final check is on, and the doors met (to the main thread with the answer)
         private int searchSeg = -1;
@@ -1658,7 +1611,7 @@ namespace Automata.Pathfinding
             trees0 = liveScene.TreesBuilt;
             indexed0 = liveScene.BlocksIndexed;
             build0 = liveScene.BuildMs;
-            frame = MyAPIGateway.Session.GameplayFrameCounter;
+            frame = world.Frame;
             watch.Reset();
         }
 
@@ -1744,7 +1697,7 @@ namespace Automata.Pathfinding
             // A goal inside something (another drone parked there, a ship) can't be reached, whatever the route
             if (!q.LooseGoal && !GoalFits(ref q, goal))
             {
-                LastBlocker = LastHitBlock != null ? LastHitBlock.CubeGrid : null;
+                LastBlocker = LastHitBlock != null ? LastHitBlock.Grid : null;
                 string inside = "the goal is inside " + Describe(LastHitBlock);
                 RememberFailedRoute(ref q, start, goal, inside);
                 return Fail(start, goal, inside);
@@ -1768,7 +1721,7 @@ namespace Automata.Pathfinding
             {
                 // By cost: 1. players' custom routes (none near: nothing to do), 2. the straight line (one check in the
                 // open), 3. the shared memory
-                IMyCubeGrid straightBlocker = null;
+                SceneEntry straightBlocker = null;
                 string whyC = null;
                 bool memory = Memory != null && !(searches && Searches.MemoryFailedBefore(ref q, start, goal));
                 if (memory)
@@ -1785,7 +1738,7 @@ namespace Automata.Pathfinding
                 {
                     int unseen0 = unseen;
                     ok = StraightStage(ref q, start, goal, out why1, out shaped, true);
-                    straightBlocker = LastHitBlock != null ? LastHitBlock.CubeGrid : null;   // (the lattice searches its grid)
+                    straightBlocker = LastHitBlock != null ? LastHitBlock.Grid : null;   // (the lattice searches its grid)
                     if (ok) stage = "straight";
                     // Clear only where the drone can't see (assumed clear): a remembered way, if there is one, first - a
                     // straight line through a maze out of view was flown into its walls, and planned again, over and over
@@ -1820,7 +1773,7 @@ namespace Automata.Pathfinding
                     t1 += watch.Elapsed.TotalMilliseconds - t2;   // (memory's time, both passes)
                     t2 = watch.Elapsed.TotalMilliseconds;
                 }
-                latBlocker = straightBlocker != null && straightBlocker.IsStatic ? straightBlocker : null;
+                latBlocker = straightBlocker != null && straightBlocker.Static ? straightBlocker : null;
                 if (!ok && StraightExact(ref q, start, goal, latBlocker)) { ok = true; shaped = true; stage = "straight (real shape)"; }
             }
             else why1 = "queued search";
@@ -1928,7 +1881,7 @@ namespace Automata.Pathfinding
         // in gravity). The harvesters' direct legs did this, for them alone; gone with them (2026-11-18), the hops
         // between a farm's plots had "no way from here" and plots were skipped Unreachable (2026-11-19). Every drone.
         private const double EXACT_STRAIGHT_MAX = 40;
-        private bool StraightExact(ref PathQuery q, Vector3D start, Vector3D goal, IMyCubeGrid blocker)
+        private bool StraightExact(ref PathQuery q, Vector3D start, Vector3D goal, SceneEntry blocker)
         {
             if (!q.ExactAtTightest || blocker == null || offThread || !q.HullCentred) return false;
             double len2 = Vector3D.DistanceSquared(start, goal);
@@ -1951,7 +1904,7 @@ namespace Automata.Pathfinding
         }
 
         private readonly List<Vector3D> memoryPoints = new List<Vector3D>();
-        private IMyCubeGrid latBlocker;
+        private SceneEntry latBlocker;
         /// <summary>A plan's answer that needs a smaller clearance than asked (a custom route's links, checked with the
         /// one it was recorded with): the caller flies and checks its legs with that; 0: none. The caller clears it.</summary>
         public double PlanBerthCap;
@@ -2017,10 +1970,10 @@ namespace Automata.Pathfinding
         /// Shortcut drops the points not needed. The detours (a few hull widths) and the box's top couldn't round a
         /// few-hundred-metre asteroid: a work site on its far side had no route. False: nothing to round ('pts' empty).
         /// </summary>
-        private bool AsteroidArc(ref PathQuery q, Vector3D a, Vector3D b, MyVoxelBase v, List<Vector3D> pts)
+        private bool AsteroidArc(ref PathQuery q, Vector3D a, Vector3D b, SceneEntry v, List<Vector3D> pts)
         {
             pts.Clear();
-            BoundingBoxD box = v.PositionComp.WorldAABB;
+            BoundingBoxD box = v.Box;
             Vector3D c = box.Center;
             double maxR = box.HalfExtents.Length();
             Vector3D ab = b - a;
@@ -2114,14 +2067,14 @@ namespace Automata.Pathfinding
                 }
 
                 Vector3D hit;
-                IMyEntity entity;
+                SceneEntry entity;
                 bool toGoal = i + 2 == points.Count;
                 if (SegmentBlocked(ref q, ref q.Controller, a, b, 0.5, out hit, out entity, !(toGoal && q.LooseGoal)))
                 {
                     if (++detours > maxDetours) { why = "too many obstacles"; LastBlocker = entity; points.Clear(); return false; }
                     // An asteroid's body across the line (not a bump beside it): round it, once per asteroid
-                    var rock = entity as MyVoxelBase;
-                    if (rock != null && IsAsteroid(rock) && !arcRounded.Contains(rock.EntityId) && AsteroidArc(ref q, a, b, rock, roundPoints))
+                    var rock = entity as SceneEntry;
+                    if (rock != null && rock.Voxel && !arcRounded.Contains(rock.EntityId) && AsteroidArc(ref q, a, b, rock, roundPoints))
                     {
                         arcRounded.Add(rock.EntityId);
                         points.InsertRange(i + 1, roundPoints);
@@ -2133,7 +2086,7 @@ namespace Automata.Pathfinding
                     unseen = seenBefore;
                     if (!found)
                     {
-                        why = StageTimeUp ? "time budget" : "no way around " + (entity != null ? entity.DisplayName : "?");
+                        why = StageTimeUp ? "time budget" : "no way around " + (entity != null ? entity.Name : "?");
                         LastBlocker = entity;
                         points.Clear();
                         return false;
@@ -2154,7 +2107,7 @@ namespace Automata.Pathfinding
         private void Shortcut(ref PathQuery q)
         {
             Vector3D h, o1, o2;
-            IMyEntity e;
+            SceneEntry e;
             int before = points.Count;
             bool reserve = false;   // half the route budget stays for the rest of the plan
             for (int k = 0; k < points.Count - 2 && !reserve; k++)
@@ -2260,7 +2213,7 @@ namespace Automata.Pathfinding
                 Vector3D u = (u1 * Math.Sin((1 - t) * turn) + u2 * Math.Sin(t * turn)) / sin;
                 Vector3D p = k == n ? t2 : centre + u * radius;
                 Vector3D h;
-                IMyEntity e;
+                SceneEntry e;
                 Vector3D th;
                 if (BudgetSpent || SegmentBlocked(ref q, ref q.Controller, prev, p, 0.5, out h, out e)
                     || (inGravity && TerrainTooClose(prev, p, need, out th)))
@@ -2289,7 +2242,7 @@ namespace Automata.Pathfinding
         /// gravity) by growing steps until a -> point is clear and the drone would see past the obstacle from there.
         /// Last resort: over the top of the obstacle's box. The cheapest (shortest a -> point -> b) wins per step.
         /// </summary>
-        private bool DetourPoint(ref PathQuery q, Vector3D a, Vector3D b, Vector3D hit, IMyEntity entity, out Vector3D point)
+        private bool DetourPoint(ref PathQuery q, Vector3D a, Vector3D b, Vector3D hit, SceneEntry entity, out Vector3D point)
         {
             point = b;
             Vector3D dir = Vector3D.Normalize(b - a);
@@ -2306,7 +2259,7 @@ namespace Automata.Pathfinding
             Vector3D side = Vector3D.Cross(dir, up);
             double probe = Math.Min(Vector3D.Distance(back, b), 2 * hull + q.Clearance);
 
-            IMyEntity e;
+            SceneEntry e;
             Vector3D h;
             for (int k = 0; k < DETOUR_STEPS; k++)
             {
@@ -2334,7 +2287,7 @@ namespace Automata.Pathfinding
             // Over the top of the whole obstacle (its box, the hull and the clearance above it)
             if (entity != null)
             {
-                BoundingBoxD box = entity.WorldAABB;
+                BoundingBoxD box = entity.Box;
                 double top = double.MinValue;
                 Vector3D ext = box.HalfExtents, ctr = box.Center;
                 top = Vector3D.Dot(ctr, up) + Math.Abs(up.X) * ext.X + Math.Abs(up.Y) * ext.Y + Math.Abs(up.Z) * ext.Z;
@@ -2353,12 +2306,12 @@ namespace Automata.Pathfinding
         /// climb over it: above a and above b, at the highest surface seen plus the drone's minimum altitude (its setting).
         /// </summary>
         /// <summary>Height of 'p' over the closest planet's surface, along the local vertical (MaxValue: no planet).</summary>
-        public static double HeightAboveTerrain(Vector3D p)
+        public double HeightAboveTerrain(Vector3D p)
         {
-            var planet = MyGamePruningStructure.GetClosestPlanet(p);
+            var planet = world.ClosestPlanet(p);
             if (planet == null) return double.MaxValue;
-            Vector3D surface = planet.GetClosestSurfacePointGlobal(ref p);
-            Vector3D up = p - planet.PositionComp.GetPosition();
+            Vector3D surface = planet.GetClosestSurfacePointGlobal(p);
+            Vector3D up = p - planet.Center;
             if (up.LengthSquared() < 1) return double.MaxValue;
             up.Normalize();
             return Vector3D.Dot(p - surface, up);
@@ -2372,9 +2325,9 @@ namespace Automata.Pathfinding
             double len = Vector3D.Distance(a, b);
             if (len <= 2 * TERRAIN_END_MARGIN) return false;
             Vector3D mid = (a + b) * 0.5;
-            var planet = MyGamePruningStructure.GetClosestPlanet(mid);
+            var planet = world.ClosestPlanet(mid);
             if (planet == null) return false;
-            Vector3D up = Vector3D.Normalize(mid - planet.PositionComp.GetPosition());   // local vertical there
+            Vector3D up = Vector3D.Normalize(mid - planet.Center);   // local vertical there
             // A climb or a descent (take-off, the drop onto the goal): nothing to climb over, and the ends are where the
             // caller wants them. Checked, it could never be cleared (each climb re-inserted the same point above the end
             // until the node budget ran out: "no route (terrain)" / "(check / node budget)" after 1 check)
@@ -2388,9 +2341,9 @@ namespace Automata.Pathfinding
             double need = hullNeed;
             if (q.MinAltitude > 0)
             {
-                double ends = Math.Min(Vector3D.Dot(a, up) - Vector3D.Dot(planet.GetClosestSurfacePointGlobal(ref a), up),
-                                       Vector3D.Dot(b, up) - Vector3D.Dot(planet.GetClosestSurfacePointGlobal(ref b), up));
-                double sag = len * len / (8 * Math.Max(1.0, Vector3D.Distance(mid, planet.PositionComp.GetPosition())));
+                double ends = Math.Min(Vector3D.Dot(a, up) - Vector3D.Dot(planet.GetClosestSurfacePointGlobal(a), up),
+                                       Vector3D.Dot(b, up) - Vector3D.Dot(planet.GetClosestSurfacePointGlobal(b), up));
+                double sag = len * len / (8 * Math.Max(1.0, Vector3D.Distance(mid, planet.Center)));
                 need = Math.Max(hullNeed, Math.Min(q.MinAltitude, ends) - sag - 1);
             }
             // Samples every 5..15 m (a ridge between coarse samples was flown into), 600 at most
@@ -2400,7 +2353,7 @@ namespace Automata.Pathfinding
             for (double t = TERRAIN_END_MARGIN; t <= len - TERRAIN_END_MARGIN; t += step)
             {
                 Vector3D p = a + (b - a) * (t / len);
-                Vector3D surface = planet.GetClosestSurfacePointGlobal(ref p);
+                Vector3D surface = planet.GetClosestSurfacePointGlobal(p);
                 double h = Vector3D.Dot(surface, up);
                 if (h > highest) highest = h;
                 if (Vector3D.Dot(p, up) - h < need) blocked = true;
@@ -2425,9 +2378,9 @@ namespace Automata.Pathfinding
             bool arc = dist > config.ArcMinDistance;
             bool minAlt = q.MinAltitude > 0 && dist > 2 * TERRAIN_END_MARGIN;
             if (!arc && !minAlt) return;
-            var planet = MyGamePruningStructure.GetClosestPlanet(start);
+            var planet = world.ClosestPlanet(start);
             if (planet == null) return;
-            Vector3D c = planet.PositionComp.GetPosition();
+            Vector3D c = planet.Center;
             Vector3D u0 = start - c, u1 = goal - c;
             double r0 = u0.Normalize(), r1 = u1.Normalize();
             double floorAlt = Math.Max(q.MinAltitude, HullRadius(ref q) + q.Clearance);
@@ -2473,7 +2426,7 @@ namespace Automata.Pathfinding
 
         // Arc points pts[first ..] (the point before and 'end' stay): each chord's ends raised (radially) by what its
         // lowest sample lacks over the terrain, a few passes (raising one chord changes its neighbours)
-        private void LiftChords(MyPlanet planet, ref Vector3D c, List<Vector3D> pts, int first, Vector3D end, double floorAlt)
+        private void LiftChords(IPlanet planet, ref Vector3D c, List<Vector3D> pts, int first, Vector3D end, double floorAlt)
         {
             int last = pts.Count - 1;
             if (first < 1 || last < first) return;
@@ -2503,9 +2456,9 @@ namespace Automata.Pathfinding
             }
         }
 
-        private static double SurfaceRadius(MyPlanet planet, ref Vector3D centre, Vector3D p)
+        private static double SurfaceRadius(IPlanet planet, ref Vector3D centre, Vector3D p)
         {
-            Vector3D s = planet.GetClosestSurfacePointGlobal(ref p);
+            Vector3D s = planet.GetClosestSurfacePointGlobal(p);
             return Vector3D.Distance(s, centre);
         }
 
@@ -2534,14 +2487,14 @@ namespace Automata.Pathfinding
             planned.Translation = Vector3D.Zero;
             double turnRadius = TurnRadius(ref q, q.HullCentred ? q.LocalHull.Center : Vector3D.Zero);   // turns about the leg's reference point
             bool inGravity = q.GravityUp.LengthSquared() > 0.5;
-            var planet = inGravity && pts.Count > 0 ? MyGamePruningStructure.GetClosestPlanet(pts[0]) : null;
+            var planet = inGravity && pts.Count > 0 ? world.ClosestPlanet(pts[0]) : null;
             Vector3D h;
-            IMyEntity e;
+            SceneEntry e;
             for (int i = 0; i + 1 < pts.Count; i++)
             {
                 Vector3D a = pts[i], b = pts[i + 1];
                 // Local vertical at the leg (planets curve: the start's "level" isn't level far away)
-                Vector3D g = planet != null ? Vector3D.Normalize(a - planet.PositionComp.GetPosition()) : q.GravityUp;
+                Vector3D g = planet != null ? Vector3D.Normalize(a - planet.Center) : q.GravityUp;
                 Vector3D f, u;
                 bool aligned = false;
                 if (LegHintFor(a, b, out f, out u))

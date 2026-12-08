@@ -30,6 +30,13 @@ namespace Automata.Geometry
         }
 
         /// <summary>Component-wise floor of a double vector.</summary>
+        public static Vector3I Round(Vector3D v)
+        {
+            return new Vector3I((int)Math.Round(v.X), (int)Math.Round(v.Y), (int)Math.Round(v.Z));
+        }
+
+        public int Size { get { return X * Y * Z; } }
+
         public static Vector3I Floor(Vector3D v)
         {
             return new Vector3I((int)Math.Floor(v.X), (int)Math.Floor(v.Y), (int)Math.Floor(v.Z));
@@ -38,6 +45,11 @@ namespace Automata.Geometry
         public static Vector3I operator +(Vector3I a, Vector3I b) { return new Vector3I(a.X + b.X, a.Y + b.Y, a.Z + b.Z); }
         public static Vector3I operator -(Vector3I a, Vector3I b) { return new Vector3I(a.X - b.X, a.Y - b.Y, a.Z - b.Z); }
         public static Vector3I operator -(Vector3I a) { return new Vector3I(-a.X, -a.Y, -a.Z); }
+        public static Vector3I operator +(Vector3I a, int s) { return new Vector3I(a.X + s, a.Y + s, a.Z + s); }
+        public static Vector3I operator -(Vector3I a, int s) { return new Vector3I(a.X - s, a.Y - s, a.Z - s); }
+        public static Vector3I operator >>(Vector3I a, int shift) { return new Vector3I(a.X >> shift, a.Y >> shift, a.Z >> shift); }
+        public static Vector3I operator <<(Vector3I a, int shift) { return new Vector3I(a.X << shift, a.Y << shift, a.Z << shift); }
+        public static Vector3I operator *(Vector3I a, Vector3I b) { return new Vector3I(a.X * b.X, a.Y * b.Y, a.Z * b.Z); }
         public static Vector3I operator *(Vector3I a, int s) { return new Vector3I(a.X * s, a.Y * s, a.Z * s); }
         public static bool operator ==(Vector3I a, Vector3I b) { return a.X == b.X && a.Y == b.Y && a.Z == b.Z; }
         public static bool operator !=(Vector3I a, Vector3I b) { return !(a == b); }

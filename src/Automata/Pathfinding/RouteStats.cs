@@ -43,10 +43,12 @@ namespace Automata.Pathfinding
         private const double REPEAT_FORGET = 300;
         private const double REPEAT_GRID = 2;        // m: start / goal rounded to this for "the same route"
 
-        private static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;
-        private static readonly double TicksToUs = 1000000.0 / Stopwatch.Frequency;
-        private static readonly Stopwatch session = Stopwatch.StartNew();
+        private static readonly double TicksToMs = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        private static readonly double TicksToUs = 1000000.0 / System.Diagnostics.Stopwatch.Frequency;
+        private static readonly System.Diagnostics.Stopwatch session = System.Diagnostics.Stopwatch.StartNew();
 
+        /// <summary>Where the CSVs go (set by the mod; null: not written).</summary>
+        public static IPathStorage Storage { get; set; }
         private static TextWriter plansCsv, minutesCsv;
         private static bool failed;
         private static int periodStart = -1, lastFrame;
@@ -83,7 +85,7 @@ namespace Automata.Pathfinding
         private static readonly List<long> forget = new List<long>();
         private static readonly StringBuilder row = new StringBuilder(512);
 
-        public static long Now() { return Stopwatch.GetTimestamp(); }
+        public static long Now() { return System.Diagnostics.Stopwatch.GetTimestamp(); }
 
         /// <summary>A PlanRoute starts: true for the outermost one (its row is written by <see cref="EndPlan"/>).</summary>
         public static bool BeginPlan()
@@ -303,12 +305,12 @@ namespace Automata.Pathfinding
         private static bool Open()
         {
             if (plansCsv != null) return true;
-            if (failed) return false;
+            if (failed || Storage == null) return false;
             try
             {
-                string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-                plansCsv = MyAPIGateway.Utilities.WriteFileInLocalStorage("RouteStats_" + stamp + "_plans.csv", typeof(RouteStats));
-                minutesCsv = MyAPIGateway.Utilities.WriteFileInLocalStorage("RouteStats_" + stamp + "_minutes.csv", typeof(RouteStats));
+                string stamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+                plansCsv = Storage.WriteLocalFile("RouteStats_" + stamp + "_plans.csv");
+                minutesCsv = Storage.WriteLocalFile("RouteStats_" + stamp + "_minutes.csv");
                 plansCsv.WriteLine(PLANS_HEADER);
                 minutesCsv.WriteLine(MINUTES_HEADER);
                 Log.Info("RouteStats: writing RouteStats_{0}_plans.csv and RouteStats_{0}_minutes.csv (PERF build)", stamp);
@@ -329,7 +331,7 @@ namespace Automata.Pathfinding
             if (!Open()) return;
             row.Length = 0;
             Num(session.Elapsed.TotalSeconds, "F2");
-            row.Append(MyAPIGateway.Session != null ? MyAPIGateway.Session.GameplayFrameCounter : 0).Append(',');
+            row.Append(PathfindingManager.Instance != null ? PathfindingManager.Instance.World.Frame : 0).Append(',');
             row.Append(owner).Append(',').Append(result).Append(',').Append(stage ?? "").Append(',');
             Num(Vector3D.Distance(start, goal), "F1");
             Num(ms, "F3");

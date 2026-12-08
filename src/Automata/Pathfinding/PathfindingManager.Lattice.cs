@@ -59,7 +59,7 @@ namespace Automata.Pathfinding
         private readonly List<LatticeSearch.Start> latStarts = new List<LatticeSearch.Start>();
         private readonly List<Vector3I> latSeeds = new List<Vector3I>();
         private readonly List<KeyValuePair<Vector3I, double>> latCandidates = new List<KeyValuePair<Vector3I, double>>();
-        private readonly List<LocalScene.Entry> latEntries = new List<LocalScene.Entry>();
+        private readonly List<SceneEntry> latEntries = new List<SceneEntry>();
         private readonly List<LatLeg> latLegs = new List<LatLeg>(), latPulled = new List<LatLeg>();
         private readonly System.Diagnostics.Stopwatch latClock = new System.Diagnostics.Stopwatch();
         private double latTickMs;
@@ -97,7 +97,7 @@ namespace Automata.Pathfinding
         /// The lattice stage: a route from 'start' to 'goal' (hull centres) on the lattice of the static grid in the way
         /// into 'points' (start and goal included), each leg's attitude into the leg hints. False: none ('why').
         /// </summary>
-        private bool LatticeStage(ref PathQuery q, Vector3D start, Vector3D goal, IMyCubeGrid blocker, out string why, out bool pending)
+        private bool LatticeStage(ref PathQuery q, Vector3D start, Vector3D goal, SceneEntry blocker, out string why, out bool pending)
         {
             why = null;
             pending = false;
@@ -208,7 +208,7 @@ namespace Automata.Pathfinding
         /// bounds (inside a maze, a hangar). Cheap: the grid's bounds only. (Not any grid round the start: a drone docked
         /// at its base is within that base's bounds on every flight out.)
         /// </summary>
-        private bool LatticeIndoors(ref PathQuery q, Vector3D start, Vector3D goal, IMyCubeGrid blocker)
+        private bool LatticeIndoors(ref PathQuery q, Vector3D start, Vector3D goal, SceneEntry blocker)
         {
             if (blocker == null) return false;
             var area = BoundingBoxD.CreateInvalid();
@@ -222,9 +222,9 @@ namespace Automata.Pathfinding
             for (int i = 0; i < latEntries.Count && !inside; i++)
             {
                 var e = latEntries[i];
-                if (e.Voxel || e.Grid == null || !e.Static || IsOwn(ref q, e.Grid)) continue;
-                if (e.Grid != blocker) continue;
-                var b = new BoundingBoxD((Vector3D)e.Grid.Min * e.GridSize - e.GridSize, (Vector3D)e.Grid.Max * e.GridSize + e.GridSize);
+                if (e.Voxel || e.Voxel || !e.Static || IsOwn(ref q, e)) continue;
+                if (e != blocker) continue;
+                var b = new BoundingBoxD((Vector3D)e.Min * e.GridSize - e.GridSize, (Vector3D)e.Max * e.GridSize + e.GridSize);
                 inside = b.Contains(Vector3D.Transform(start, e.Inv)) != ContainmentType.Disjoint || b.Contains(Vector3D.Transform(goal, e.Inv)) != ContainmentType.Disjoint;
             }
             latEntries.Clear();
@@ -232,10 +232,10 @@ namespace Automata.Pathfinding
         }
 
         // The grid to search on, its lattice, the lies allowed, what is in the way (the window)
-        private bool LatticeFrame(ref PathQuery q, Vector3D start, Vector3D goal, IMyCubeGrid blocker, out string why)
+        private bool LatticeFrame(ref PathQuery q, Vector3D start, Vector3D goal, SceneEntry blocker, out string why)
         {
             why = null;
-            LocalScene.Entry pick = null;
+            SceneEntry pick = null;
             var area = BoundingBoxD.CreateInvalid();
             area.Include(start);
             area.Include(goal);
@@ -247,9 +247,9 @@ namespace Automata.Pathfinding
             for (int i = 0; i < latEntries.Count; i++)
             {
                 var e = latEntries[i];
-                if (e.Voxel || e.Grid == null || !e.Static || IsOwn(ref q, e.Grid)) continue;
-                if (e.Grid == blocker) { pick = e; break; }
-                double v = e.Grid.WorldAABB.Volume;
+                if (e.Voxel || e.Voxel || !e.Static || IsOwn(ref q, e)) continue;
+                if (e == blocker) { pick = e; break; }
+                double v = e.Box.Volume;
                 if (v > best) { best = v; pick = e; }
             }
             // Indoors only: start or goal within the grid's bounds (round it in the open is the other stages' - flooding
@@ -257,10 +257,10 @@ namespace Automata.Pathfinding
             string outside = null;
             if (pick != null)
             {
-                BoundingBoxD inside = new BoundingBoxD((Vector3D)pick.Grid.Min * pick.GridSize - pick.GridSize, (Vector3D)pick.Grid.Max * pick.GridSize + pick.GridSize);
+                BoundingBoxD inside = new BoundingBoxD((Vector3D)pick.Min * pick.GridSize - pick.GridSize, (Vector3D)pick.Max * pick.GridSize + pick.GridSize);
                 Vector3D sl = Vector3D.Transform(start, pick.Inv), gl = Vector3D.Transform(goal, pick.Inv);
                 if (inside.Contains(sl) == ContainmentType.Disjoint && inside.Contains(gl) == ContainmentType.Disjoint)
-                    outside = "start and goal outside " + pick.Grid.DisplayName;
+                    outside = "start and goal outside " + pick.Name;
                 else
                 {
                     // One end far out in the open: the field floods the open space to it (a scout's 316 m way out of its
@@ -269,13 +269,13 @@ namespace Automata.Pathfinding
                     if (far > LATTICE_FAR_OUT)
                     {
                         latEntries.Clear();
-                        why = string.Format("one end {0:F0} m out of {1} (the open: the other stages')", far, pick.Grid.DisplayName);
+                        why = string.Format("one end {0:F0} m out of {1} (the open: the other stages')", far, pick.Name);
                         return false;
                     }
                 }
             }
             // Not in a static grid: in an asteroid's rock (caves, tunnels, bores) - its own lattice (RockLattice)
-            LocalScene.Entry rock = null;
+            SceneEntry rock = null;
             MatrixD rockWorld = MatrixD.Identity;
             Vector3I gMin, gMax;
             double gs;
@@ -289,17 +289,17 @@ namespace Automata.Pathfinding
                 }
                 latWorld = rockWorld;
                 latInv = MatrixD.Invert(rockWorld);
-                latGridName = "the rock of " + (rock.Entity.DisplayName ?? "an asteroid");
+                latGridName = "the rock of " + (rock.Name ?? "an asteroid");
                 gs = ROCK_CELL;
             }
             else
             {
                 latWorld = pick.World;
                 latInv = pick.Inv;
-                latGridName = pick.Grid.DisplayName;
+                latGridName = pick.Name;
                 gs = pick.GridSize;
-                gMin = pick.Grid.Min;
-                gMax = pick.Grid.Max;
+                gMin = pick.Min;
+                gMax = pick.Max;
             }
             latEntries.Clear();
             double step = gs * 0.5;
@@ -489,7 +489,7 @@ namespace Automata.Pathfinding
                     // (the way there first: one sweep; the turn in place is many boxes - checked only for a way that is clear)
                     MatrixD att = MatrixD.CreateWorld(Vector3D.Zero, lf, lu);
                     Vector3D hit;
-                    IMyEntity e;
+                    SceneEntry e;
                     if (SegmentBlocked(ref q, ref att, start, pt, 0.5, out hit, out e)) continue;
                     if (turn)
                     {
@@ -518,7 +518,7 @@ namespace Automata.Pathfinding
                 {
                     MatrixD att = LieMatrix(n.Perm);
                     Vector3D hit;
-                    IMyEntity e;
+                    SceneEntry e;
                     return !SegmentBlocked(ref qq, ref att, LatPoint(n.X, n.Y, n.Z), goalW, 0, out hit, out e, !qq.LooseGoal);
                 };
                 string searchWhy;
@@ -688,7 +688,7 @@ namespace Automata.Pathfinding
                 if (!leg.Lattice) continue;   // (the joins were checked)
                 MatrixD att = LieMatrix(leg.Perm);
                 Vector3D hit;
-                IMyEntity e;
+                SceneEntry e;
                 if (!SegmentBlocked(ref q, ref att, leg.A, leg.B, 0, out hit, out e)) continue;
                 blocked++;
                 Vector3I d = leg.LB - leg.LA;
@@ -698,7 +698,7 @@ namespace Automata.Pathfinding
                 double len = dir.Length();
                 if (len > 1e-6) dir /= len;
                 double at = Vector3D.Dot(hit - leg.A, dir);
-                double reach = lat.Half.Length() + lat.Berth + lat.Step + (LastHitBlock != null ? LastHitBlock.CubeGrid.GridSize : 2.5);
+                double reach = lat.Half.Length() + lat.Berth + lat.Step + (LastHitBlock != null ? LastHitBlock.Grid.GridSize : 2.5);
                 int banned = 0;
                 for (int s = 0; s <= steps; s++)
                 {
@@ -712,8 +712,8 @@ namespace Automata.Pathfinding
                     var hb = LastHitBlock;
                     Vector3D hl = Vector3D.Transform(hit, latInv) / (lat.Step * 2);
                     Log.Debug("Pathfinding: lattice (try {0}): leg {1} of {2} ({3:F1} m, lie {4}) blocked by {5}{6} {7} at {8:F1} m (cell {9:F1} {10:F1} {11:F1} of {12}): {13} lattice point(s) left out",
-                              attempt + 1, i + 1, latLegs.Count, len, leg.Perm, e != null ? e.DisplayName : "?", hb != null ? " (" + BlockName(hb) + ")" : "",
-                              e is IMyCubeGrid && ((IMyCubeGrid)e).IsStatic ? "static" : "not static", at, hl.X, hl.Y, hl.Z, latGridName, banned);
+                              attempt + 1, i + 1, latLegs.Count, len, leg.Perm, e != null ? e.Name : "?", hb != null ? " (" + BlockName(hb) + ")" : "",
+                              e is SceneEntry && ((SceneEntry)e).Static ? "static" : "not static", at, hl.X, hl.Y, hl.Z, latGridName, banned);
                 }
             }
             return blocked;
@@ -738,7 +738,7 @@ namespace Automata.Pathfinding
                     for (int j = i + 1; j < latLegs.Count - 1 && latLegs[j].Perm == from.Perm && j - i <= 24 && !BudgetSpent; j++)
                     {
                         Vector3D hit;
-                        IMyEntity e;
+                        SceneEntry e;
                         if (!SegmentBlocked(ref wide, ref att, from.A, latLegs[j].B, i == 0 ? 0.5 : 0, out hit, out e)) reach = j;
                     }
                 }

@@ -17,8 +17,8 @@ namespace Automata.Pathfinding
     public struct SearchDoor
     {
         public int Seg;
-        public IMySlimBlock Block;
-        public IMyCubeGrid Grid;
+        public SceneBlock Block;
+        public SceneEntry Grid;
     }
 
     /// <summary>What a worker's Lazy Theta* search found (or why not). Plain data, built on the worker, read on the main thread.</summary>
@@ -139,7 +139,7 @@ namespace Automata.Pathfinding
         private readonly List<Job> active = new List<Job>();     // Preparing / Running
         private readonly List<Job> results = new List<Job>();    // Done
         private readonly HashSet<long> news = new HashSet<long>();
-        private readonly Stopwatch clock = Stopwatch.StartNew();
+        private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
         private int frame;
         private bool shutdown;
 
@@ -147,7 +147,8 @@ namespace Automata.Pathfinding
         private readonly List<BoundingBoxD> warm = new List<BoundingBoxD>();
         private readonly SnapshotScene warmScene = new SnapshotScene();
         private bool warming;
-        private readonly PathWarmUp warmUp = new PathWarmUp();
+        /// <summary>The mod's warm-up (areas expected to be busy, offered with <see cref="WarmUp"/>): called every tick.</summary>
+        public Action<int, PathSearchQueue> WarmUpSource;
 
         /// <summary>For the logs: searches queued / run / dropped.</summary>
         public int Queued, Run, Dropped;
@@ -161,7 +162,7 @@ namespace Automata.Pathfinding
             for (int i = 0; i < workers.Length; i++)
             {
                 var scene = new SnapshotScene();
-                workers[i] = new Worker { Scene = scene, Planner = new PathfindingManager(config, scene) };
+                workers[i] = new Worker { Scene = scene, Planner = new PathfindingManager(config, scene, manager.World) };
             }
             if (Log.DebugEnabled) Log.Debug("Pathfinding: Lazy Theta* searches on {0} worker thread(s), up to {1:F0} ms each{2}", workers.Length, config.PathSearchMaxMs, ", scene warm-up on");
         }
@@ -198,7 +199,7 @@ namespace Automata.Pathfinding
         public SearchPoll Ask(ref PathQuery q, Vector3D start, Vector3D goal, out PathSearchResult result)
         {
             var poll = Find(ref q, start, goal, out result);
-            if (poll != SearchPoll.Inline || shutdown || q.Owner == 0 || MyAPIGateway.Parallel == null) return poll;
+            if (poll != SearchPoll.Inline || shutdown || q.Owner == 0 || !manager.World.CanRunParallel) return poll;
             if (queue.Count >= QUEUE_MAX) return SearchPoll.Inline;
             // A newer request replaces the owner's oldest one past the limit
             int own = 0, oldest = -1;
@@ -325,7 +326,7 @@ namespace Automata.Pathfinding
         {
             frame = now;
             if (shutdown) return;
-            warmUp.Update(now, this);
+            if (WarmUpSource != null) WarmUpSource(now, this);
             // Expire
             for (int i = results.Count - 1; i >= 0; i--)
             {
@@ -420,7 +421,7 @@ namespace Automata.Pathfinding
                 try { Complete(w, job); }
                 catch (Exception ex) { Log.Error("Pathfinding: search completion error: {0}", ex); }
             };
-            MyAPIGateway.Parallel.Start(work, done);
+            manager.World.RunParallel(work, done);
         }
 
         private void Complete(Worker w, Job job)

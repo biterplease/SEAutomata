@@ -20,7 +20,7 @@ namespace Automata.Pathfinding
     {
         private const double SWEEP_STEP = 0.4;   // m between the rays across a leading face
         private const double POSE_SHELL = 0.3;   // m: a pose is checked as the shell this deep inside the drone's surface
-        private readonly List<IHitInfo> sweepHits = new List<IHitInfo>();
+        private readonly List<RayHit> sweepHits = new List<RayHit>();
         // Per drone (q.Owner), per leading face and ray grid: how deep behind the box's face the drone's own surface is on
         // each line (NaN: none of it there; the margin lines as the line next to them inside)
         private readonly Dictionary<long, Dictionary<int, double[]>> ownDepths = new Dictionary<long, Dictionary<int, double[]>>();
@@ -108,16 +108,14 @@ namespace Automata.Pathfinding
 #if PERF
             long rayT0 = RouteStats.Now();
 #endif
-            MyAPIGateway.Physics.CastRay(from, from + dir * max, sweepHits);
+            world.CastRay(from, from + dir * max, sweepHits);
 #if PERF
             RouteStats.Ray(RouteStats.RAY_SHAPE, rayT0);
 #endif
             double best = double.MaxValue;
             for (int k = 0; k < sweepHits.Count; k++)
             {
-                var e = sweepHits[k].HitEntity;
-                var g = e != null ? e.GetTopMostParent() as IMyCubeGrid : null;
-                if (g == null || q.OwnGrids == null || !q.OwnGrids.Contains(g)) continue;
+                if (sweepHits[k].Kind != HitKind.Grid || q.OwnGrids == null || !q.OwnGrids.Contains(sweepHits[k].EntityId)) continue;
                 best = Math.Min(best, Vector3D.Dot(sweepHits[k].Position - from, dir));
             }
             sweepHits.Clear();
@@ -174,24 +172,23 @@ namespace Automata.Pathfinding
 #if PERF
                         long rayT0 = RouteStats.Now();
 #endif
-                        MyAPIGateway.Physics.CastRay(o, o + d * len, sweepHits);
+                        world.CastRay(o, o + d * len, sweepHits);
 #if PERF
                         RouteStats.Ray(RouteStats.RAY_SHAPE, rayT0);
 #endif
                         for (int k = 0; k < sweepHits.Count; k++)
                         {
-                            var e = sweepHits[k].HitEntity;
-                            if (e == null || e is IMyCharacter || e is IMyFloatingObject) continue;
-                            var top = e.GetTopMostParent();
-                            var g = top as IMyCubeGrid;
-                            if (g != null && q.OwnGrids != null && q.OwnGrids.Contains(g)) continue;
-                            if (g != null)
+                            RayHit h = sweepHits[k];
+                            if (h.EntityId == 0 || h.Kind == HitKind.Character || h.Kind == HitKind.FloatingObject) continue;
+                            if (h.Kind == HitKind.Grid && q.OwnGrids != null && q.OwnGrids.Contains(h.EntityId)) continue;
+                            SceneEntry g = world.EntryOf(h.EntityId);
+                            if (g != null && !g.Voxel)
                             {
-                                var slim = g.GetCubeBlock(g.WorldToGridInteger(sweepHits[k].Position + d * 0.02));
-                                blocker = slim != null && slim.FatBlock != null ? "'" + slim.FatBlock.DisplayNameText + "'"
-                                        : slim != null ? BlockName(slim) : g.DisplayName;
+                                var slim = world.BlockAt(g, CellOf(g, h.Position + d * 0.02));
+                                blocker = slim != null && slim.Has(SceneBlockFlags.Functional) ? "'" + slim.Name + "'"
+                                        : slim != null ? BlockName(slim) : g.Name;
                             }
-                            else blocker = top != null ? top.DisplayName ?? top.GetType().Name : "?";
+                            else blocker = g != null ? g.Name ?? "?" : "?";
                             along = Vector3D.Dot(sweepHits[k].Position - o, d);
                             blocker += string.Format(" ({0:F1} m along)", along);
                             sweepHits.Clear();

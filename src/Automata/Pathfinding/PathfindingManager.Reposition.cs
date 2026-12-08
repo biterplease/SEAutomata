@@ -87,7 +87,7 @@ namespace Automata.Pathfinding
         public bool SpotReachable(ref PathQuery q, Vector3D from, Vector3D spot)
         {
             Vector3D hit;
-            IMyEntity e;
+            SceneEntry e;
             if (SegmentBlocked(ref q, from, spot, 0.5, out hit, out e)) return false;
             return q.GravityUp.LengthSquared() <= 0.5 || HeightAboveTerrain(spot) >= HullHalfSizeAlong(ref q, ref q.Controller, q.GravityUp) + 1;
         }

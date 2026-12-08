@@ -142,10 +142,10 @@ namespace Automata.Pathfinding
         {
             if (anchor == 0) { m = MatrixD.Identity; return true; }
             if (anchorCache.TryGetValue(anchor, out m)) return true;
-            IMyEntity e;
-            if (MyAPIGateway.Entities == null || !MyAPIGateway.Entities.TryGetEntityById(anchor, out e) || e == null || e.MarkedForClose)
-                return false;
-            m = e.WorldMatrix;
+            var pm = PathfindingManager.Instance;
+            var e = pm != null ? pm.World.EntryOf(anchor) : null;
+            if (e == null || e.Closed) return false;
+            m = e.World;
             anchorCache[anchor] = m;
             return true;
         }
@@ -567,12 +567,9 @@ namespace Automata.Pathfinding
         {
             player = 0;
             faction = 0;
-            IMyEntity e;
-            var b = blockId != 0 && MyAPIGateway.Entities.TryGetEntityById(blockId, out e) ? e as VRage.Game.ModAPI.IMyCubeBlock : null;
-            if (b == null) return;
-            player = b.OwnerId;
-            var f = player != 0 && MyAPIGateway.Session != null && MyAPIGateway.Session.Factions != null ? MyAPIGateway.Session.Factions.TryGetPlayerFaction(player) : null;
-            if (f != null) faction = f.FactionId;
+            var pm = PathfindingManager.Instance;
+            if (blockId == 0 || pm == null) return;
+            pm.World.OwnerOf(blockId, out player, out faction);
         }
 
         private void EvictOldest()
@@ -693,7 +690,7 @@ namespace Automata.Pathfinding
                     Node na = nodes[path[i]], nb = nodes[path[i + 1]];
                     if (!World(na, out a) || !World(nb, out b)) { ok = false; break; }
                     Vector3D hit;
-                    IMyEntity e;
+                    SceneEntry e;
                     // A custom route's link: checked at the clearance it was recorded with (the player flew it there),
                     // whatever the plan's (halved down to it per failed plan)
                     int linkId = pathLinks[i + 1];
@@ -711,21 +708,21 @@ namespace Automata.Pathfinding
                     if (pm.SegmentBlocked(ref lq, ref prevAtt, a, b, 0.5, out hit, out e))   // (what is in the way, for the log / the rule below)
                     {
                         var hb = pm.LastHitBlock;
-                        string where = hb != null ? string.Format(" ({0} at {1}, {2:F1} m along)", PathfindingManager.BlockName(hb), hb.Position, Vector3D.Distance(a, hit)) : "";
+                        string where = hb != null ? string.Format(" ({0} at {1}, {2:F1} m along)", PathfindingManager.BlockName(hb), hb.Min, Vector3D.Distance(a, hit)) : "";
                         Link bl;
                         if (linkId >= 0 && links.TryGetValue(linkId, out bl))
                         {
                             // A player's custom route past something that moves (a drone parked by it): the player flew
                             // past it - the hull alone, no berth (the look-ahead watches it on the way, slow: tight)
-                            var bg0 = e != null ? e.GetTopMostParent() as VRage.Game.ModAPI.IMyCubeGrid : null;
-                            if (bg0 != null && !bg0.IsStatic && routeLinkRefs.ContainsKey(linkId))
+                            var bg0 = e;
+                            if (bg0 != null && !bg0.Static && routeLinkRefs.ContainsKey(linkId))
                             {
                                 var bare = lq;
                                 bare.Berth = Clearances.TOUCH;
                                 if (pm.LegProfile(ref bare, a, b, 0.5, ref prevAtt, true, out att, out tight))
                                 {
                                     if (!SameAttitude(ref att, ref q.Controller)) LegHints.Add(new LegHint { A = a, B = b, Fwd = att.Forward, Up = att.Up });
-                                    if (Log.DebugEnabled) Log.Debug("Pathfinding memory: link {0} -> {1} ({2:F0} m) past {3} (it moves): the hull alone", na.Id, nb.Id, Vector3D.Distance(a, b), bg0.DisplayName);
+                                    if (Log.DebugEnabled) Log.Debug("Pathfinding memory: link {0} -> {1} ({2:F0} m) past {3} (it moves): the hull alone", na.Id, nb.Id, Vector3D.Distance(a, b), bg0.Name);
                                     prevAtt = att;
                                     continue;
                                 }
@@ -733,7 +730,7 @@ namespace Automata.Pathfinding
                             // Left out of this plan only: never dropped here (a custom route's goes with its route; a
                             // shared one when unused long enough - a blocked one isn't used)
                             skipLinks.Add(linkId);
-                            if (Log.DebugEnabled) Log.Debug("Pathfinding memory: link {0} -> {1} ({2:F0} m) blocked by {3}{4}: not used this time", na.Id, nb.Id, Vector3D.Distance(a, b), e != null ? e.DisplayName : "?", where);
+                            if (Log.DebugEnabled) Log.Debug("Pathfinding memory: link {0} -> {1} ({2:F0} m) blocked by {3}{4}: not used this time", na.Id, nb.Id, Vector3D.Distance(a, b), e != null ? e.Name : "?", where);
                         }
                         ok = false;
                     }
@@ -784,7 +781,7 @@ namespace Automata.Pathfinding
                 Vector3D w;
                 if (!World(nodes[near[i].Key], out w)) continue;
                 Vector3D hit;
-                IMyEntity e;
+                SceneEntry e;
                 bool blocked;
                 if (fromStart)
                 {
@@ -878,6 +875,9 @@ namespace Automata.Pathfinding
         #endregion
 
         #region Upkeep and persistence
+        /// <summary>World storage for the memory file (set by the mod; null: kept in memory only).</summary>
+        public IPathStorage Storage { get; set; }
+
         /// <summary>Every tick on the server (cheap): pruning now and then, saving at most once a minute while changed.</summary>
         public void Update(int now)
         {
@@ -910,10 +910,10 @@ namespace Automata.Pathfinding
         public void Save(int now)
         {
             lastSave = now;
-            if (!dirty) return;
+            if (!dirty || Storage == null) return;
             try
             {
-                using (BinaryWriter w = MyAPIGateway.Utilities.WriteBinaryFileInWorldStorage(FILE_NAME, typeof(RouteMemory)))
+                using (BinaryWriter w = Storage.WriteWorldFile(FILE_NAME))
                 {
                     w.Write(FILE_VERSION);
                     w.Write(nextId);
@@ -957,10 +957,11 @@ namespace Automata.Pathfinding
             loadFrame = now;
             lastSave = now;
             lastPrune = now;
+            if (Storage == null) return;
             try
             {
-                if (!MyAPIGateway.Utilities.FileExistsInWorldStorage(FILE_NAME, typeof(RouteMemory))) return;
-                using (BinaryReader r = MyAPIGateway.Utilities.ReadBinaryFileInWorldStorage(FILE_NAME, typeof(RouteMemory)))
+                if (!Storage.WorldFileExists(FILE_NAME)) return;
+                using (BinaryReader r = Storage.ReadWorldFile(FILE_NAME))
                 {
                     int version = r.ReadInt32();
                     if (version < 2 || version > FILE_VERSION) {

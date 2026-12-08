@@ -40,7 +40,7 @@ namespace Automata.Pathfinding
 
         private struct ShapeDefKey
         {
-            public MyDefinitionId Id;
+            public long Id;
             public int Code;   // orientation and the cell's offset in the block
         }
 
@@ -52,42 +52,33 @@ namespace Automata.Pathfinding
 
         private struct QueuedShape
         {
-            public IMyCubeGrid Grid;
-            public IMySlimBlock Slim;
+            public SceneEntry Grid;
+            public SceneBlock Slim;
             public Vector3I Cell;
         }
 
         private readonly Dictionary<ShapeDefKey, BlockShape> defShapes = new Dictionary<ShapeDefKey, BlockShape>(new ShapeDefKeyComparer());
         private readonly HashSet<ShapeDefKey> shapeQueued = new HashSet<ShapeDefKey>(new ShapeDefKeyComparer());
         private readonly List<QueuedShape> shapeQueue = new List<QueuedShape>();
-        private readonly Dictionary<MyDefinitionId, bool> fullCubeDefs = new Dictionary<MyDefinitionId, bool>(MyDefinitionId.Comparer);
-        // Open doors' cells, per kind of door (DefKey): the frame, the folded leaves
+                // Open doors' cells, per kind of door (DefKey): the frame, the folded leaves
         private readonly Dictionary<ShapeDefKey, BlockShape> openDoorShapes = new Dictionary<ShapeDefKey, BlockShape>(new ShapeDefKeyComparer());
-        private readonly List<IHitInfo> measureHits = new List<IHitInfo>();
+        private readonly List<RayHit> measureHits = new List<RayHit>();
         private int measureFrame = -1, measureRaysLeft, measureExtra;
         /// <summary>Shapes measured / met before they were measured (their cells counted), for the logs.</summary>
         public int ShapesMeasured, ShapesUnknown;
 
         private bool ShapesOn { get { return config.RealShapeConfirm && !offThread && !coarseOnly; } }
 
-        private static ShapeDefKey DefKey(IMySlimBlock slim, Vector3I cell)
+        private static ShapeDefKey DefKey(SceneBlock slim, Vector3I cell)
         {
             Vector3I off = cell - slim.Min;
-            var o = slim.Orientation;
-            return new ShapeDefKey { Id = slim.BlockDefinition.Id, Code = ((off.X & 63) | ((off.Y & 63) << 6) | ((off.Z & 63) << 12)) * 36 + (int)o.Forward * 6 + (int)o.Up };
+            return new ShapeDefKey { Id = slim.DefinitionKey, Code = ((off.X & 63) | ((off.Y & 63) << 6) | ((off.Z & 63) << 12)) * 36 + slim.Forward * 6 + slim.Up };
         }
 
         // A full armor cube (its collision merges with its neighbours': rays can't see its faces inside a wall)
-        private bool FullCube(IMySlimBlock slim)
+        private static bool FullCube(SceneBlock slim)
         {
-            if (slim.FatBlock != null) return false;
-            bool full;
-            MyDefinitionId id = slim.BlockDefinition.Id;
-            if (fullCubeDefs.TryGetValue(id, out full)) return full;
-            var def = slim.BlockDefinition as MyCubeBlockDefinition;
-            full = def != null && def.CubeDefinition != null && def.CubeDefinition.CubeTopology == MyCubeTopology.Box;
-            fullCubeDefs[id] = full;
-            return full;
+            return slim.Has(SceneBlockFlags.FullCube) && !slim.Has(SceneBlockFlags.Functional);
         }
 
         private bool TakeMeasureRays()
@@ -104,11 +95,10 @@ namespace Automata.Pathfinding
         /// The shape of 'cell' of block 'slim' of 'grid' ('world' / 'inv': the grid's matrices, 'gs' its cell size). False:
         /// not measured yet and out of rays for now - 'shape' is the whole cell meanwhile, the cell is queued.
         /// </summary>
-        private bool ShapeOfCell(IMyCubeGrid grid, ref MatrixD world, ref MatrixD inv, double gs, IMySlimBlock slim, Vector3I cell, out BlockShape shape)
+        private bool ShapeOfCell(SceneEntry grid, ref MatrixD world, ref MatrixD inv, double gs, SceneBlock slim, Vector3I cell, out BlockShape shape)
         {
-            var door = slim.FatBlock as IMyDoor;
-            if (door != null) return DoorShape(grid, ref world, ref inv, gs, slim, door, cell, out shape);
-            if (slim.BuildLevelRatio < 1f) { shape = BlockShape.Full; return true; }   // being built: its cells
+            if (slim.Has(SceneBlockFlags.Door)) return DoorShape(grid, ref world, ref inv, gs, slim, cell, out shape);
+            if (slim.Has(SceneBlockFlags.Unfinished)) { shape = BlockShape.Full; return true; }   // being built: its cells
             ShapeDefKey key = DefKey(slim, cell);
             if (defShapes.TryGetValue(key, out shape)) return true;
             if (slim.Min == slim.Max && FullCube(slim))
@@ -131,22 +121,22 @@ namespace Automata.Pathfinding
         }
 
         // A measured shape, for the logs (once per kind of block: what the planner takes it for)
-        private static void LogShape(IMySlimBlock slim, Vector3I cell, ref BlockShape shape)
+        private static void LogShape(SceneBlock slim, Vector3I cell, ref BlockShape shape)
         {
             if (!Log.DebugEnabled) return;
             int solid = shape.Kind == 1 ? BlockShape.COUNT : 0;
             if (shape.Kind == 2) for (int b = 0; b < BlockShape.COUNT; b++) if (shape.Solid(b)) solid++;
             Vector3I off = cell - slim.Min;
             // (the mask, grid axes, bit = x + 5y + 25z: the lattice can be replayed offline with the game's shapes)
-            Log.Debug("Pathfinding: shape of {0} (forward {1}, up {2}{3}): {4} of {5} voxels solid [{6:X16} {7:X16}]", BlockName(slim), slim.Orientation.Forward, slim.Orientation.Up,
+            Log.Debug("Pathfinding: shape of {0} (forward {1}, up {2}{3}): {4} of {5} voxels solid [{6:X16} {7:X16}]", BlockName(slim), slim.Forward, slim.Up,
                       slim.Min != slim.Max ? string.Format(", cell {0} {1} {2} of it", off.X, off.Y, off.Z) : "", solid, BlockShape.COUNT, shape.Kind == 2 ? shape.Lo : 0, shape.Kind == 2 ? shape.Hi : 0);
         }
 
         // A door's cell: closed (or moving) - the cell; open - its kind's open shape (measured from the first door of the
         // kind met open; out of rays: queued, the cell counts whole meanwhile and the lattice waits for it)
-        private bool DoorShape(IMyCubeGrid grid, ref MatrixD world, ref MatrixD inv, double gs, IMySlimBlock slim, IMyDoor door, Vector3I cell, out BlockShape shape)
+        private bool DoorShape(SceneEntry grid, ref MatrixD world, ref MatrixD inv, double gs, SceneBlock slim, Vector3I cell, out BlockShape shape)
         {
-            if (door.Status != Sandbox.ModAPI.Ingame.DoorStatus.Open) { shape = BlockShape.Full; return true; }
+            if (!slim.Has(SceneBlockFlags.DoorOpen)) { shape = BlockShape.Full; return true; }
             ShapeDefKey key = DefKey(slim, cell);
             if (openDoorShapes.TryGetValue(key, out shape)) return true;
             if (!TakeMeasureRays())
@@ -166,7 +156,7 @@ namespace Automata.Pathfinding
         /// A static grid's block against a box in its grid's coordinates, by its real shape: does any of it reach into the
         /// box? (Its cell box is known to.) Not measured yet: yes (its cells count).
         /// </summary>
-        private bool ShapeBlocks(LocalScene.Entry entry, IMySlimBlock slim, ref MyOrientedBoundingBoxD box)
+        private bool ShapeBlocks(SceneEntry entry, SceneBlock slim, ref MyOrientedBoundingBoxD box)
         {
             double gs = entry.GridSize, h = gs * 0.5, v = gs / BlockShape.N;
             Vector3I min = slim.Min, max = slim.Max;
@@ -185,7 +175,7 @@ namespace Automata.Pathfinding
                             if (!box.Intersects(ref cb)) continue;
                         }
                         BlockShape s;
-                        bool known = ShapeOfCell(entry.Grid, ref world, ref inv, gs, slim, cell, out s);
+                        bool known = ShapeOfCell(entry, ref world, ref inv, gs, slim, cell, out s);
 #if PERF
                         if (!known) RouteStats.ShapeOutOfRays();
 #endif
@@ -198,11 +188,11 @@ namespace Automata.Pathfinding
         #region Measuring
         private readonly ShapeMeasurer measurer = new ShapeMeasurer();
         private ShapeMeasurer.RayCaster measureCast;
-        private IMyCubeGrid measureGrid;
+        private SceneEntry measureGrid;
         private MatrixD measureWorld, measureInv;
 
         // The real shape of the block in 'cell' (ShapeMeasurer: the rays are cast here)
-        private BlockShape MeasureCell(IMyCubeGrid grid, ref MatrixD world, ref MatrixD inv, Vector3I cell, double gs)
+        private BlockShape MeasureCell(SceneEntry grid, ref MatrixD world, ref MatrixD inv, Vector3I cell, double gs)
         {
             if (measureCast == null) measureCast = MeasureRay;
             measureGrid = grid;
@@ -227,14 +217,13 @@ namespace Automata.Pathfinding
 #if PERF
             long rayT0 = RouteStats.Now();
 #endif
-            MyAPIGateway.Physics.CastRay(Vector3D.Transform(from, measureWorld), Vector3D.Transform(to, measureWorld), measureHits);
+            world.CastRay(Vector3D.Transform(from, measureWorld), Vector3D.Transform(to, measureWorld), measureHits);
 #if PERF
             RouteStats.Ray(RouteStats.RAY_SHAPE, rayT0);
 #endif
             for (int n = 0; n < measureHits.Count; n++)
             {
-                var e = measureHits[n].HitEntity;
-                if (e == null || e.GetTopMostParent() != measureGrid) continue;
+                if (measureGrid == null || measureHits[n].EntityId != measureGrid.EntityId) continue;
                 into.Add(Vector3D.Transform(measureHits[n].Position, measureInv));
             }
             measureHits.Clear();
@@ -250,28 +239,27 @@ namespace Automata.Pathfinding
             {
                 long gone = 0;
                 foreach (var kv in gridShapes)
-                    if ((kv.Value.Grid == null ? kv.Value.Rock.Count == 0 || kv.Value.Rock[0].Voxel.Closed : kv.Value.Grid.MarkedForClose)
+                    if ((kv.Value.Grid == null ? kv.Value.Rock.Count == 0 || kv.Value.Rock[0].Voxel.Closed : kv.Value.Grid.Closed)
                         || frame - kv.Value.UsedFrame > WINDOW_KEEP_TICKS) { gone = kv.Key; break; }
-                if (gone != 0) { UnhookWindow(gridShapes[gone]); gridShapes.Remove(gone); }
+                if (gone != 0) gridShapes.Remove(gone);
             }
             for (int n = 0; n < MEASURE_BACKGROUND_CELLS && shapeQueue.Count > 0; n++)
             {
                 var qd = shapeQueue[shapeQueue.Count - 1];
                 shapeQueue.RemoveAt(shapeQueue.Count - 1);
-                if (qd.Grid == null || qd.Grid.MarkedForClose || qd.Slim == null || qd.Slim.IsDestroyed || qd.Slim.CubeGrid != qd.Grid) continue;
+                if (qd.Grid == null || qd.Grid.Closed || qd.Slim == null || qd.Slim.Removed || qd.Slim.Grid != qd.Grid) continue;
                 ShapeDefKey key = DefKey(qd.Slim, qd.Cell);
                 shapeQueued.Remove(key);
-                var door = qd.Slim.FatBlock as IMyDoor;
-                if (door != null)
+                if (qd.Slim.Has(SceneBlockFlags.Door))
                 {
                     // (an open door's kind: only while it is still open - closed or moving, it isn't that shape)
-                    if (openDoorShapes.ContainsKey(key) || door.Status != Sandbox.ModAPI.Ingame.DoorStatus.Open) continue;
+                    if (openDoorShapes.ContainsKey(key) || !qd.Slim.Has(SceneBlockFlags.DoorOpen)) continue;
                 }
-                else if (defShapes.ContainsKey(key) || qd.Slim.BuildLevelRatio < 1f) continue;
+                else if (defShapes.ContainsKey(key) || qd.Slim.Has(SceneBlockFlags.Unfinished)) continue;
                 measureRaysLeft -= MEASURE_RAYS;
-                MatrixD world = qd.Grid.WorldMatrix, inv = MatrixD.Invert(world);
+                MatrixD world = qd.Grid.World, inv = MatrixD.Invert(world);
                 BlockShape measured = MeasureCell(qd.Grid, ref world, ref inv, qd.Cell, qd.Grid.GridSize);
-                if (door != null) openDoorShapes[key] = measured;
+                if (qd.Slim.Has(SceneBlockFlags.Door)) openDoorShapes[key] = measured;
                 else defShapes[key] = measured;
                 LogShape(qd.Slim, qd.Cell, ref measured);
             }
@@ -281,7 +269,7 @@ namespace Automata.Pathfinding
         #region A grid's window for the lattice
         private sealed class GridShapes
         {
-            public IMyCubeGrid Grid;     // null: a rock-only window (RockFrame)
+            public SceneEntry Grid;     // null: a rock-only window (RockFrame)
             public long Key;             // the grid's id (a rock-only window: the asteroid's)
             public readonly List<RockSource> Rock = new List<RockSource>();   // the asteroids in it (AddRock)
             public bool[] RockCell;      // cells rock may be in: asked with the block's shape (RockShape); null: none
@@ -290,14 +278,13 @@ namespace Automata.Pathfinding
             // grids, rock) set over them: the cells as they were before (kind << 32 | shape index), put back when only
             // the others changed (2026-11-19: the window was built again on every trip, ~20 ms; 130-280 ms profiled)
             public bool OwnDirty = true;
-            public Action<IMySlimBlock> OnBlock;
-            public Action<IMyCubeGrid, IMyCubeGrid> OnSplit;
+            public long OwnStamp;        // the grid's BlocksStamp its own blocks were set from
             public readonly Dictionary<int, long> Saved = new Dictionary<int, long>();
             public long OthersContent;   // what the others set (ApplyOthers): the same again - a field over the window still holds
             // Its own blocks being set a slice a tick (BuildWindow 'sliced': the lattice holds meanwhile, 2026-11-19 - 20 ms
             // in one tick, 130-280 ms profiled); whoever asks for the window next goes on with it
             public bool Building;
-            public readonly List<IMySlimBlock> BuildSlims = new List<IMySlimBlock>();
+            public readonly List<SceneBlock> BuildSlims = new List<SceneBlock>();
             public int BuildIndex;
             public double BuildMs;
 
@@ -311,13 +298,13 @@ namespace Automata.Pathfinding
             public MatrixD World, Inv;
             public int UsedFrame;
             public int Built;            // which build of a window this is (windowBuilds): a field on it is kept with it
-            public readonly List<IMyDoor> Doors = new List<IMyDoor>();   // its doors (their cells are asked every time)
+            public readonly List<SceneBlock> Doors = new List<SceneBlock>();   // its doors (their cells are asked every time)
 
             /// <summary>The doors' states (a field built with a door closed doesn't hold once it opens).</summary>
             public long DoorsHash()
             {
                 long h = 7;
-                for (int i = 0; i < Doors.Count; i++) h = h * 31 + (Doors[i].Closed ? 9 : (int)Doors[i].Status);
+                for (int i = 0; i < Doors.Count; i++) h = h * 31 + (Doors[i].Removed ? 9 : Doors[i].Has(SceneBlockFlags.DoorOpen) ? 1 : 0);
                 return h;
             }
         }
@@ -326,8 +313,8 @@ namespace Automata.Pathfinding
         private const int WINDOW_MAX_CELLS = 4000000;
         private const int WINDOW_PRUNE_TICKS = 10 * 60, WINDOW_KEEP_TICKS = 5 * 60 * 60;
         private readonly Dictionary<long, GridShapes> gridShapes = new Dictionary<long, GridShapes>();
-        private readonly List<LocalScene.Entry> windowEntries = new List<LocalScene.Entry>();
-        private readonly List<IMySlimBlock> windowSlims = new List<IMySlimBlock>();
+        private readonly List<SceneEntry> windowEntries = new List<SceneEntry>();
+        private readonly List<SceneBlock> windowSlims = new List<SceneBlock>();
         private readonly Dictionary<int, BlockShape> windowOther = new Dictionary<int, BlockShape>();
 
         /// <summary>
@@ -340,25 +327,24 @@ namespace Automata.Pathfinding
         // Another grid in the lattice window: static, or a parked / docked one (a drone at a connector in the corridor:
         // left out, the lattice routed through it, the leg check refused the leg, and the search round it ran out of
         // time - 2026-11-13). Not the drone's own; moving ones are the flight's to dodge.
-        private static bool InWindow(ref PathQuery q, LocalScene.Entry e, IMyCubeGrid grid)
+        private static bool InWindow(ref PathQuery q, SceneEntry e, SceneEntry grid)
         {
-            if (e.Voxel || e.Grid == grid || IsOwn(ref q, e.Grid)) return false;
+            if (e.Voxel || e == grid || IsOwn(ref q, e)) return false;
             if (e.Static) return true;
-            var ph = e.Grid.Physics;
-            return ph == null || ph.LinearVelocity.LengthSquared() < PARKED_SPEED * PARKED_SPEED;
+            return !e.HasPhysics || e.LinearVelocity.LengthSquared() < PARKED_SPEED * PARKED_SPEED;
         }
 
-        private GridShapes WindowOf(LocalScene.Entry entry, Vector3I min, Vector3I max, ref PathQuery q, bool sliced)
+        private GridShapes WindowOf(SceneEntry entry, Vector3I min, Vector3I max, ref PathQuery q, bool sliced)
         {
             MatrixD world = entry.World, inv = entry.Inv;
-            return BuildWindow(entry.Grid.EntityId, entry, entry.GridSize, ref world, ref inv, min, max, ref q, sliced);
+            return BuildWindow(entry.EntityId, entry, entry.GridSize, ref world, ref inv, min, max, ref q, sliced);
         }
 
         /// <summary>A rock-only window (RockFrame): 'world' the frame on the asteroid ('rock'), ROCK_CELL cells.</summary>
-        private GridShapes RockWindowOf(LocalScene.Entry rock, ref MatrixD world, Vector3I min, Vector3I max, ref PathQuery q)
+        private GridShapes RockWindowOf(SceneEntry rock, ref MatrixD world, Vector3I min, Vector3I max, ref PathQuery q)
         {
             MatrixD inv = MatrixD.Invert(world);
-            return BuildWindow(rock.Entity.EntityId, null, ROCK_CELL, ref world, ref inv, min, max, ref q, false);
+            return BuildWindow(rock.EntityId, null, ROCK_CELL, ref world, ref inv, min, max, ref q, false);
         }
 
         // The window of 'entry's grid (null: a rock-only one, keyed by 'key')
@@ -368,11 +354,11 @@ namespace Automata.Pathfinding
         private bool windowTreeWait;
 
         // 'sliced': its own blocks a slice a tick (the window comes back Building until done; the caller holds) - else all now
-        private GridShapes BuildWindow(long key, LocalScene.Entry entry, double gs, ref MatrixD world, ref MatrixD inv, Vector3I min, Vector3I max, ref PathQuery q, bool sliced)
+        private GridShapes BuildWindow(long key, SceneEntry entry, double gs, ref MatrixD world, ref MatrixD inv, Vector3I min, Vector3I max, ref PathQuery q, bool sliced)
         {
             windowTreeWait = false;
             windowClock.Restart();
-            var grid = entry != null ? entry.Grid : null;
+            var grid = entry != null ? entry : null;
             double h = gs * 0.5;
             // The other grids there (static, parked)
             var lb = new BoundingBoxD((Vector3D)min * gs - h, (Vector3D)max * gs + h);
@@ -385,18 +371,23 @@ namespace Automata.Pathfinding
             for (int i = 0; i < windowEntries.Count; i++)
             {
                 var e = windowEntries[i];
-                if (e.Voxel && IsAsteroid(e.Entity)) { others = others * 31 + e.Entity.EntityId * 5 + RockEpoch; continue; }   // (rock: read again now and then)
+                if (e.Voxel && e.Voxel) { others = others * 31 + e.EntityId * 5 + RockEpoch; continue; }   // (rock: read again now and then)
                 if (!InWindow(ref q, e, grid)) continue;
-                others = others * 31 + e.Grid.EntityId * 7 + e.Version;
+                others = others * 31 + e.EntityId * 7 + e.Version;
                 if (!e.Static)   // (where it is parked: 0.25 m steps)
                 {
-                    Vector3D p = e.Grid.WorldMatrix.Translation;
+                    Vector3D p = e.World.Translation;
                     others = others * 31 + (long)Math.Round(p.X * 4) * 3 + (long)Math.Round(p.Y * 4) * 5 + (long)Math.Round(p.Z * 4) * 7;
                 }
             }
             GridShapes g;
             bool boxes = !ShapesOn;
-            bool have = gridShapes.TryGetValue(key, out g) && g.Grid == grid;
+            bool have = gridShapes.TryGetValue(key, out g) && (g.Grid == grid || (g.Grid != null && grid != null && g.Grid.EntityId == grid.EntityId));
+            if (have && grid != null)
+            {
+                if (g.OwnStamp != grid.BlocksStamp) g.OwnDirty = true;   // its blocks changed (added, removed, split)
+                g.Grid = grid;                                            // (the scene's entry for it may be a new one)
+            }
             bool ownKept = have && !g.Building && !g.OwnDirty && g.Boxes == boxes && g.Occ.Covers(min, max);
             if (ownKept && g.Others == others)
             {
@@ -422,7 +413,7 @@ namespace Automata.Pathfinding
                 long was = g.OthersContent;
                 g.OthersContent = ApplyOthers(g, ref lb, ref world, ref inv, ref q);
                 if (g.OthersContent != was) g.Built = ++windowBuilds;   // (a field over it: flooded again - not when they set the same cells)
-                if (Log.DebugEnabled) Log.Debug("Pathfinding: window of {0}: other grids / rock changed, their part again ({1:F1} ms; its own blocks kept{2})", grid != null ? grid.DisplayName : "the rock",
+                if (Log.DebugEnabled) Log.Debug("Pathfinding: window of {0}: other grids / rock changed, their part again ({1:F1} ms; its own blocks kept{2})", grid != null ? grid.Name : "the rock",
                                                 (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency,
                                                 g.OthersContent == was ? ", the same cells: fields kept" : "");
                 return g;
@@ -437,23 +428,14 @@ namespace Automata.Pathfinding
             var tree = entry != null ? liveScene.BlocksOf(entry) : null;
             if (entry != null && tree == null) { windowEntries.Clear(); return null; }
             if (Log.DebugEnabled && have)
-                Log.Debug("Pathfinding: window of {0}: built again ({1})", grid != null ? grid.DisplayName : "the rock",
+                Log.Debug("Pathfinding: window of {0}: built again ({1})", grid != null ? grid.Name : "the rock",
                           g.OwnDirty ? "its blocks changed" : g.Boxes != boxes ? "real shapes on / off" : "another area");
             if (!have)
             {
-                if (g != null) UnhookWindow(g);
                 gridShapes[key] = g = new GridShapes { Grid = grid, Key = key };
-                if (grid != null)
-                {
-                    var gh = g;
-                    g.OnBlock = b => gh.OwnDirty = true;
-                    g.OnSplit = (a, b) => gh.OwnDirty = true;
-                    grid.OnBlockAdded += g.OnBlock;
-                    grid.OnBlockRemoved += g.OnBlock;
-                    grid.OnGridSplit += g.OnSplit;
-                }
             }
             g.OwnDirty = false;
+            g.OwnStamp = grid != null ? grid.BlocksStamp : 0;
             g.Saved.Clear();
             g.UsedFrame = frame;
             g.Others = others;
@@ -472,9 +454,10 @@ namespace Automata.Pathfinding
             g.BuildMs = 0;
             g.Building = true;
             var gref = g;
+            var pathWorld = this.world;
             occ.Resolve = (int x, int y, int z, out BlockShape shape) =>
             {
-                var slim = gref.Grid != null ? gref.Grid.GetCubeBlock(new Vector3I(x, y, z)) : null;
+                var slim = gref.Grid != null ? pathWorld.BlockAt(gref.Grid, new Vector3I(x, y, z)) : null;
                 if (slim == null) shape = new BlockShape();
                 else if (!ShapeOfCell(gref.Grid, ref gref.World, ref gref.Inv, gref.Occ.GridSize, slim, new Vector3I(x, y, z), out shape)) return false;
                 if (gref.RockCell != null)
@@ -505,8 +488,8 @@ namespace Automata.Pathfinding
                     return g;   // (still Building)
                 }
                 var slim = slims[g.BuildIndex++];
-                bool door = slim.FatBlock is IMyDoor;
-                if (door) g.Doors.Add((IMyDoor)slim.FatBlock);
+                bool door = slim.Has(SceneBlockFlags.Door);
+                if (door) g.Doors.Add(slim);
                 byte kind = door ? ShapeGrid.SHAPED : boxes || FullCube(slim) ? ShapeGrid.FULL : ShapeGrid.SHAPED;
                 Vector3I a = slim.Min, b = slim.Max;
                 for (int x = a.X; x <= b.X; x++)
@@ -563,17 +546,8 @@ namespace Automata.Pathfinding
             return content;
         }
 
-        private static void UnhookWindow(GridShapes g)
-        {
-            if (g.Grid == null || g.OnBlock == null) return;
-            g.Grid.OnBlockAdded -= g.OnBlock;
-            g.Grid.OnBlockRemoved -= g.OnBlock;
-            g.Grid.OnGridSplit -= g.OnSplit;
-            g.OnBlock = null;
-        }
-
         // Another grid's blocks in the window: each one's cell box set in the voxels (of the window's grid) it reaches
-        private void AddOtherGrid(ShapeGrid occ, LocalScene.Entry e, ref BoundingBoxD windowLocal, ref MatrixD world, ref MatrixD inv)
+        private void AddOtherGrid(ShapeGrid occ, SceneEntry e, ref BoundingBoxD windowLocal, ref MatrixD world, ref MatrixD inv)
         {
             var tree = liveScene.BlocksOf(e);
             if (tree == null) return;
@@ -586,7 +560,7 @@ namespace Automata.Pathfinding
             double gs = occ.GridSize, h = gs * 0.5, v = gs / N;
             for (int i = 0; i < windowSlims.Count; i++)
             {
-                BoundingBoxD bb = LocalScene.BlockBox(windowSlims[i], e.GridSize);
+                BoundingBoxD bb = windowSlims[i].Box(e.GridSize);
                 var box = new MyOrientedBoundingBoxD(bb, toWindow);   // the block's cells, in the window's coordinates
                 BoundingBoxD reach = box.GetAABB();
                 int x0 = (int)Math.Floor((reach.Min.X + h) / gs), x1 = (int)Math.Floor((reach.Max.X + h) / gs);

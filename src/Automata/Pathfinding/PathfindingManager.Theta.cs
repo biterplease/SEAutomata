@@ -54,7 +54,7 @@ namespace Automata.Pathfinding
             new Dictionary<long, CellState>(), new Dictionary<long, CellState>(),
             new Dictionary<long, CellState>(), new Dictionary<long, CellState>(),
         };
-        private readonly List<MyVoxelBase> thetaAsteroids = new List<MyVoxelBase>();
+        private readonly List<SceneEntry> thetaAsteroids = new List<SceneEntry>();
         private readonly List<Vector3D> thetaPath = new List<Vector3D>();
         private readonly List<ThetaNode> thetaNeighbours = new List<ThetaNode>();
         private readonly HashSet<long> thetaSeenKeys = new HashSet<long>();
@@ -135,7 +135,7 @@ namespace Automata.Pathfinding
         /// SegmentBlocked for an answer of the search: with an escape zone, the part of the stretch inside it is checked
         /// with the escape berth (the start's own tight room: corridor-level clearance), the rest with the full berth.
         /// </summary>
-        private bool SegmentBlockedGraded(ref PathQuery q, Vector3D a, Vector3D b, out Vector3D hit, out IMyEntity e, bool extendPastEnd)
+        private bool SegmentBlockedGraded(ref PathQuery q, Vector3D a, Vector3D b, out Vector3D hit, out SceneEntry e, bool extendPastEnd)
         {
             double r = q.EscapeRadius;
             Vector3D c = q.EscapeCentre;
@@ -346,8 +346,8 @@ namespace Automata.Pathfinding
                     {
                         var t = r.Trust[i];
                         var live = t.Live;
-                        if (live == null || live.Grid == null || live.Blocks != t.Blocks || live.Version != t.Version || live.Entity.MarkedForClose) continue;
-                        MatrixD w = live.Grid.WorldMatrix;
+                        if (live == null || live.Voxel || live.Blocks != t.Blocks || live.Version != t.Version || live.Closed) continue;
+                        MatrixD w = live.World;
                         if (Vector3D.DistanceSquared(w.Translation, t.World.Translation) > 1e-4
                             || Vector3D.Dot(w.Forward, t.World.Forward) < 0.999999 || Vector3D.Dot(w.Up, t.World.Up) < 0.999999) continue;
                         acceptTrust.Add(live);
@@ -477,8 +477,8 @@ namespace Automata.Pathfinding
             scene.Overlapping(ref box, entryBuffer, frame);
             for (int i = 0; i < entryBuffer.Count; i++)
             {
-                var v = entryBuffer[i].Entity as MyVoxelBase;
-                if (entryBuffer[i].Voxel && v != null && IsAsteroid(v) && v.Storage != null) thetaAsteroids.Add(v);
+                var v = entryBuffer[i];
+                if (entryBuffer[i].Voxel && v != null && v.Voxel && v.Voxels != null) thetaAsteroids.Add(v);
             }
             entryBuffer.Clear();
 
@@ -590,7 +590,7 @@ namespace Automata.Pathfinding
             for (int i = 0; i + 1 < points.Count; i++)
             {
                 Vector3D hit;
-                IMyEntity e;
+                SceneEntry e;
                 bool toGoal = !far && i + 2 == points.Count;
                 if (offThread) searchSeg = i;
                 else trustSeg = acceptResult != null && WorkerStretch(i) ? i : -1;
@@ -599,7 +599,7 @@ namespace Automata.Pathfinding
                 if (blocked)
                 {
                     why = string.Format("its stretch {0} of {1} is blocked by {2} ({3} cells, {4:F1} ms)", i + 1, points.Count - 1,
-                                        e != null ? e.DisplayName : "?", expansions, sw.Elapsed.TotalMilliseconds);
+                                        e != null ? e.Name : "?", expansions, sw.Elapsed.TotalMilliseconds);
                     points.Clear();
                     return false;
                 }
@@ -627,7 +627,9 @@ namespace Automata.Pathfinding
             return true;
         }
 
+#pragma warning disable 675   // cells are >= 0: no sign bits to spread
         private static long Key(int x, int y, int z) { return ((long)x << 40) | ((long)y << 20) | (long)z; }
+#pragma warning restore 675
 
         private ThetaNode NodeAt(ref PathQuery q, int level, int bx, int by, int bz)
         {
@@ -784,11 +786,10 @@ namespace Automata.Pathfinding
             for (int i = 0; i < thetaAsteroids.Count; i++)
             {
                 var v = thetaAsteroids[i];
-                if (v.Closed || v.Storage == null || !v.PositionComp.WorldAABB.Intersects(wb)) continue;
+                if (v.Closed || v.Voxels == null || !v.Box.Intersects(wb)) continue;
                 // Storage coordinates: from the map's corner (asteroids aren't rotated), plus its storage offset
-                Vector3D a = min - v.PositionLeftBottomCorner + v.StorageMin, b = max - v.PositionLeftBottomCorner + v.StorageMin;
-                var sb = new BoundingBox((Vector3)a, (Vector3)b);
-                var c = v.Storage.Intersect(ref sb, true);
+                var sb = new BoundingBoxD(min - v.Voxels.Origin, max - v.Voxels.Origin);
+                var c = v.Voxels.Intersect(ref sb);
                 if (c == ContainmentType.Contains) return ContainmentType.Contains;
                 if (c == ContainmentType.Intersects) result = ContainmentType.Intersects;
             }

@@ -40,9 +40,9 @@ namespace Automata.Pathfinding
         /// <summary>The clearances a corridor is searched with: the configured one, then the minimum (tight doors).</summary>
         public static void CorridorClearances(out double normal, out double tight)
         {
-            var cfg = AutomataSession.GetConfig();
-            normal = cfg != null ? cfg.Pathfinding.DockClearance : 0.5;
-            tight = cfg != null ? Math.Min(normal, cfg.Pathfinding.DockClearanceMin) : 0.2;
+            var cfg = Instance != null ? Instance.config : null;
+            normal = cfg != null ? cfg.DockClearance : 0.5;
+            tight = cfg != null ? Math.Min(normal, cfg.DockClearanceMin) : 0.2;
         }
 
         /// <summary>
@@ -60,8 +60,8 @@ namespace Automata.Pathfinding
             if (tight >= normal - 1e-3) return false;
             string howTight;
             berth = tight;
-            if (FindCorridor(q, p0, axis, ref att, ref frame, turnMargin, pts, out howTight, out exitDir, tight)) { how = Loc.F(MyStrings.Drone_Tight, howTight); return true; }
-            how = Loc.F(MyStrings.Drone_MM, normal, how, tight, howTight);
+            if (FindCorridor(q, p0, axis, ref att, ref frame, turnMargin, pts, out howTight, out exitDir, tight)) { how = Text.F(CoreStrings.Drone_Tight, howTight); return true; }
+            how = Text.F(CoreStrings.Drone_MM, normal, how, tight, howTight);
             return false;
         }
 
@@ -79,7 +79,7 @@ namespace Automata.Pathfinding
             q.Berth = berth;
             corridorWatch.Reset();
             corridorWatch.Start();
-            var cfg = AutomataSession.GetConfig().Pathfinding;
+            var cfg = config;
             double maxLen = cfg.DockCorridorMaxLength;
             MatrixD rot = att;
             rot.Translation = Vector3D.Zero;
@@ -102,7 +102,7 @@ namespace Automata.Pathfinding
             var box = new MyOrientedBoundingBoxD(p1, q.LocalHull.HalfExtents + grow, Quaternion.CreateFromRotationMatrix(rot));
             if (q.LocalHull.Max.X >= q.LocalHull.Min.X && !BoxFree(ref q, ref box, false))   // (blocks: the corridor is about the station)
             {
-                how = Loc.F(MyStrings.Drone_NoRoomMOff, CORRIDOR_SLIDE, Describe(LastHitBlock), q.Berth);
+                how = Text.F(CoreStrings.Drone_NoRoomMOff, CORRIDOR_SLIDE, Describe(LastHitBlock), q.Berth);
                 return false;
             }
             double axisClear = Math.Min(ClearRun(ref q, ref rot, p1, axis, maxLen, q.Berth), CORRIDOR_AXIS_STEPS * CORRIDOR_STEP);
@@ -174,18 +174,18 @@ namespace Automata.Pathfinding
                 var sb = new System.Text.StringBuilder();
                 string axisBlock;
                 ClearRun(ref q, ref rot, p1, axis, maxLen, q.Berth, out axisBlock);
-                sb.AppendLoc(MyStrings.Drone_NoRoomToTurnWithin, axisClear, axisBlock != null ? " (" + axisBlock + ")" : "");
+                sb.AppendText(CoreStrings.Drone_NoRoomToTurnWithin, axisClear, axisBlock != null ? " (" + axisBlock + ")" : "");
                 for (int d = 0; d < 6; d++)
                 {
                     Vector3D dir = frame.GetDirectionVector((Base6Directions.Direction)d);
                     if (Math.Abs(Vector3D.Dot(dir, axis)) > 0.1) continue;
                     string blocker;
                     double clear = ClearRun(ref q, ref rot, p1, dir, maxLen, q.Berth, out blocker);
-                    sb.AppendLoc(MyStrings.Drone_MHullMAcross, (Base6Directions.Direction)d, clear,
+                    sb.AppendText(CoreStrings.Drone_MHullMAcross, (Base6Directions.Direction)d, clear,
                                     2 * HullHalfSizeAlong(ref q, ref rot, Vector3D.Cross(dir, axis)),
                                     blocker != null ? ", " + blocker : "");
                 }
-                sb.AppendLoc(MyStrings.Drone_ClearanceMCandidatesTurnChecks, q.Berth, candidates, turnChecks, sweeps,
+                sb.AppendText(CoreStrings.Drone_ClearanceMCandidatesTurnChecks, q.Berth, candidates, turnChecks, sweeps,
                                 corridorWatch.Elapsed.TotalMilliseconds);
                 how = sb.ToString();
                 return false;

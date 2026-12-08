@@ -34,5 +34,14 @@ namespace Automata.Pathfinding.World
         /// exist or isn't an obstacle kind (planet, character, ...).
         /// </summary>
         SceneEntry EntryOf(long entityId);
+
+        /// <summary>The owner of a block and that player's faction (0: none / unknown).</summary>
+        void OwnerOf(long blockId, out long player, out long faction);
+
+        /// <summary>Worker threads are available (the game's parallel tasks); false: searches run inline.</summary>
+        bool CanRunParallel { get; }
+
+        /// <summary>Runs <paramref name="work"/> on a worker thread, then <paramref name="done"/> on the main thread.</summary>
+        void RunParallel(System.Action work, System.Action done);
     }
 }

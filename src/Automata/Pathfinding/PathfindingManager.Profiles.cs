@@ -45,7 +45,7 @@ namespace Automata.Pathfinding
             for (int k = 1; k < n; k++) profileTurn[k] = 0;
             bool shapes = config.RealShapeConfirm && !offThread;
             Vector3D h;
-            IMyEntity e;
+            SceneEntry e;
             for (int pass = 0; pass < (shapes ? 2 : 1); pass++)
                 for (int k = 0; k < n; k++)
                 {

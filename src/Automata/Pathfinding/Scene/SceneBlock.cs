@@ -37,6 +37,10 @@ namespace Automata.Pathfinding.Scene
         /// <summary>Base6Directions of its forward and up (0..5 each): part of the shape cache key.</summary>
         public byte Forward, Up;
         public SceneBlockFlags Flags;
+        /// <summary>The grid it is on.</summary>
+        public SceneEntry Grid;
+        /// <summary>Removed from its grid (destroyed, ground away, moved to another grid by a split).</summary>
+        public bool Removed;
         /// <summary>The game adapter's object for this block (null in the simulator).</summary>
         public object Handle;
         /// <summary>For logs: the block's display or definition name.</summary>

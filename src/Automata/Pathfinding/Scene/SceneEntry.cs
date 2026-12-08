@@ -25,6 +25,11 @@ namespace Automata.Pathfinding.Scene
         public bool Static;
         /// <summary>Changes of the block tree: a check made against one version holds while it is the same.</summary>
         public int Version;
+        /// <summary>
+        /// Changes whenever the grid's blocks change (added, removed, split); stays the same across a new entry for the
+        /// same grid while they don't (the planner keeps per-grid work, e.g. lattice windows, by it).
+        /// </summary>
+        public long BlocksStamp;
         /// <summary>World box (broad phase).</summary>
         public BoundingBoxD Box;
         /// <summary>For logs: the grid's or asteroid's name.</summary>
@@ -39,6 +44,8 @@ namespace Automata.Pathfinding.Scene
         public SceneEntry Source;
         /// <summary>Snapshot entries copy the live entry's matrices; the live scene reads them once per frame.</summary>
         public int MatrixFrame = int.MinValue;
+        /// <summary>Grid: its velocity (m/s) when last read: a moving grid is no lasting obstacle.</summary>
+        public Vector3D LinearVelocity;
         /// <summary>Asteroid: its storage name, for logs and the sweep cache.</summary>
         public string StorageName;
 
@@ -77,6 +84,8 @@ namespace Automata.Pathfinding.Scene
         bool BuildStep(SceneEntry e, double budgetMs, System.Diagnostics.Stopwatch clock);
         /// <summary>Counts what can open a way (blocks removed, grids split, obstacles closed).</summary>
         int RemovalVersion { get; }
+        /// <summary>Reads the entry's box, matrices and static flag from the game now (main thread).</summary>
+        void Refresh(SceneEntry e);
         /// <summary>Drops stale entries (called every tick).</summary>
         void Update(int now);
         void Clear();
