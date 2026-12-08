@@ -24,11 +24,11 @@ namespace Automata.Tests.Pathfinding
         }
 
         [TestMethod]
-        [DynamicData(nameof(AllScenarios), DynamicDataSourceType.Method)]
+        [DynamicData(nameof(AllScenarios))]
         public void Scenario_Gets_Its_Answer_And_A_Clear_Route(string name)
         {
             var s = Get(name);
-            var run = PlanRun.Plan(s);
+            var run = PlanRun.Plan(s, Scenarios.Unhurried());
             Assert.AreEqual(s.Expected, run.Result, name);
             if (run.Result == RouteResult.Direct) Assert.AreEqual(0, run.Waypoints.Count, "direct: no waypoints");
             if (run.Result == RouteResult.Detour) Assert.IsTrue(run.Waypoints.Count > 0, "detour: waypoints");
@@ -36,12 +36,12 @@ namespace Automata.Tests.Pathfinding
         }
 
         [TestMethod]
-        [DynamicData(nameof(AllScenarios), DynamicDataSourceType.Method)]
+        [DynamicData(nameof(AllScenarios))]
         public void Scenario_Is_Deterministic(string name)
         {
             var s = Get(name);
-            var a = PlanRun.Plan(s);
-            var b = PlanRun.Plan(s);
+            var a = PlanRun.Plan(s, Scenarios.Unhurried());
+            var b = PlanRun.Plan(s, Scenarios.Unhurried());
             Assert.AreEqual(a.Result, b.Result);
             Assert.AreEqual(a.Waypoints.Count, b.Waypoints.Count);
             for (int i = 0; i < a.Waypoints.Count; i++)
@@ -51,7 +51,7 @@ namespace Automata.Tests.Pathfinding
         [TestMethod]
         public void Without_Queued_Searches_The_Hard_Ones_Run_Inline()
         {
-            var run = PlanRun.Plan(Get("wall"), null, false);
+            var run = PlanRun.Plan(Get("wall"), Scenarios.Unhurried(), false);
             Assert.AreEqual(RouteResult.Detour, run.Result);
             Assert.AreEqual(1, run.Calls);
         }

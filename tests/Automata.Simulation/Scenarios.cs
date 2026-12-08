@@ -24,6 +24,21 @@ namespace Automata.Simulation
     /// <summary>The standard set: one per kind of obstacle the planner meets. Add, don't change (the benchmark compares by name).</summary>
     public static class Scenarios
     {
+        /// <summary>
+        /// The shipped settings with every time budget <paramref name="scale"/> times longer: tests get answers that don't
+        /// depend on how fast or busy the machine is (the benchmark uses the shipped budgets, as in game).
+        /// </summary>
+        public static PathfindingConfig Unhurried(double scale = 20)
+        {
+            var c = new PathfindingConfig();
+            c.ThetaMaxMs *= scale;
+            c.PathSearchMaxMs *= scale;
+            c.StraightMaxMs *= scale;
+            c.MemoryMaxMs *= scale;
+            c.LatticeMaxMs *= scale;
+            return c;
+        }
+
         public static IEnumerable<Scenario> All()
         {
             yield return new Scenario

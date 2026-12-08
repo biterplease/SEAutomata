@@ -2,8 +2,7 @@
 
   <!--
     Pathfinder benchmark: plans every simulator scenario many times, prints medians / p95 and compares with the last
-    run recorded in benchmark.md (repository root), then appends this run. Run it in Release:
-      dotnet run -c Release --project tests/Automata.Benchmarks
+    run recorded in benchmark.md (repository root), then appends this run. Run it in Release (see benchmark.md).
     Not shipped with the mod.
   -->
   <PropertyGroup>
