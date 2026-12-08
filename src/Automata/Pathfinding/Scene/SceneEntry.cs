@@ -52,6 +52,8 @@ namespace Automata.Core.Pathfinding.Scene
         public Vector3D LinearVelocity;
         /// <summary>Asteroid: its storage name, for logs and the sweep cache.</summary>
         public string StorageName;
+        /// <summary>The game adapter's object for this entry (the grid or voxel map), opaque here; null in the simulator.</summary>
+        public object Handle;
 
         /// <summary>A copy for a search on another thread: same trees and storage, matrices and box as they are now.</summary>
         public SceneEntry Snapshot()
