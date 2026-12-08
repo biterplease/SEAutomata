@@ -1,5 +1,9 @@
-using Automata.Core.Collections;
+#if AUTOMATA_CORE
 using Automata.Core.Geometry;
+using Automata.Core.Collections;
+#else
+using VRageMath;
+#endif
 using Automata.Core.Pathfinding.Scene;
 using Automata.Core.Pathfinding.World;
 using System.Collections.Generic;

@@ -14,6 +14,9 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <Nullable>disable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Core math and collections (Geometry/, Collections/) mirror VRageMath: in the game (and the mod project) the
+         sources compile against VRageMath instead, with no conversions (#if AUTOMATA_CORE in their usings). -->
+    <DefineConstants>$(DefineConstants);AUTOMATA_CORE</DefineConstants>
   </PropertyGroup>
 
 </Project>

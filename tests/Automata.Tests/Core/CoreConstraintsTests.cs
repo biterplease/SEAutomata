@@ -34,8 +34,12 @@ namespace Automata.Tests.Core
             }
         }
 
+        // The game's side of "#if AUTOMATA_CORE ... #else using VRageMath; #endif" (the core's math mirrors VRageMath)
+        private static readonly Regex GameUsings = new Regex(@"#if AUTOMATA_CORE\r?\n((?:using [\w.]+;\r?\n)+)#else\r?\nusing VRageMath;\r?\n#endif");
+
         private static string StripCommentsAndStrings(string text)
         {
+            text = GameUsings.Replace(text, "$1");
             text = Regex.Replace(text, @"/\*.*?\*/", " ", RegexOptions.Singleline);
             text = Regex.Replace(text, @"//[^\n]*", " ");
             text = Regex.Replace(text, @"@""(?:[^""]|"""")*""", "\"\"");
@@ -68,11 +72,27 @@ namespace Automata.Tests.Core
         }
 
         [TestMethod]
+        public void Game_Usings_Are_Only_VRageMath_For_The_Mirrored_Math()
+        {
+            var bad = new List<string>();
+            foreach (string file in SourceFiles())
+            {
+                string text = File.ReadAllText(file);
+                int ifs = Regex.Matches(text, @"#if AUTOMATA_CORE\b").Count;
+                if (ifs != GameUsings.Matches(text).Count) bad.Add(Path.GetFileName(file));
+                if (ifs > 0 && Regex.IsMatch(GameUsings.Match(text).Groups[1].Value, @"using (?!Automata\.Core\.(Geometry|Collections);)"))
+                    bad.Add(Path.GetFileName(file) + " (only Geometry / Collections switch to VRageMath)");
+            }
+            Assert.IsTrue(bad.Count == 0, "AUTOMATA_CORE blocks must be exactly the mirrored usings / using VRageMath:\n" + string.Join("\n", bad));
+        }
+
+        [TestMethod]
         public void Core_Project_Has_No_References_And_Is_CSharp6()
         {
             string proj = File.ReadAllText(Path.Combine(CoreDir(), "Automata.Core.csproj"));
             StringAssert.Contains(proj, "<LangVersion>6</LangVersion>");
             StringAssert.Contains(proj, "<TargetFramework>net48</TargetFramework>");
+            StringAssert.Contains(proj, "AUTOMATA_CORE");
             Assert.IsFalse(proj.Contains("<PackageReference"), "no NuGet packages in the core");
             Assert.IsFalse(proj.Contains("<ProjectReference"), "no project references in the core");
             Assert.IsFalse(proj.Contains("<Reference "), "no assembly references in the core");

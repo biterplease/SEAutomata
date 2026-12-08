@@ -1,4 +1,8 @@
+#if AUTOMATA_CORE
 using Automata.Core.Geometry;
+#else
+using VRageMath;
+#endif
 
 namespace Automata.Core.Pathfinding.Scene
 {

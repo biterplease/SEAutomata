@@ -104,6 +104,11 @@
 		<None Remove="thumb.png" />
 	</ItemGroup>
 	<ItemGroup>
+		<!-- The core (src/Automata), compiled here as the game will: against VRageMath (no AUTOMATA_CORE), without its own
+		     mirrors of the math and collections. deploy_common.ps1 copies the same files to Data\Scripts\Automata\Core. -->
+		<Compile Include="..\src\Automata\**\*.cs" Exclude="..\src\Automata\Geometry\**;..\src\Automata\Collections\**;..\src\Automata\Threading\**;..\src\Automata\obj\**;..\src\Automata\bin\**" Link="Data\Scripts\Automata\Core\%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+	<ItemGroup>
 		<Compile Remove="Tests\**" />
 		<None Remove="Tests\**" />
 	</ItemGroup>

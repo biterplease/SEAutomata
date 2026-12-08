@@ -1,6 +1,10 @@
 using System.Collections.Generic;
-using Automata.Core.Collections;
+#if AUTOMATA_CORE
 using Automata.Core.Geometry;
+using Automata.Core.Collections;
+#else
+using VRageMath;
+#endif
 
 namespace Automata.Core.Pathfinding.Scene
 {

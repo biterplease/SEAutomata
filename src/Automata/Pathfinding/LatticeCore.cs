@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
 
+#if AUTOMATA_CORE
 using Automata.Core.Geometry;
+#else
+using VRageMath;
+#endif
 using Automata.Core.Pathfinding.Scene;
 
 namespace Automata.Core.Pathfinding

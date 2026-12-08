@@ -177,6 +177,25 @@ function Write-DeployChangelogFile {
 
 # A clean copy of the shipped files under .deploy\Automata (deploy_steam, deploy_modio push it, deploy_local copies it to
 # the game): never bin, obj, the csproj or the local ini files; the scripts without comments.
+# The core (src\Automata): its sources go in with the mod's scripts, under Data\Scripts\Automata\Core. Without its
+# own math / collections (Geometry, Collections, Threading): in the game it compiles against VRageMath (no AUTOMATA_CORE).
+function Copy-CoreScripts {
+    $coreDir = Join-Path (Split-Path -Parent $script:ModDir) 'src\Automata'
+    if (-not (Test-Path -LiteralPath $coreDir)) { throw "Core sources not found: $coreDir" }
+    $target = Join-Path $script:StageDir 'Data\Scripts\Automata\Core'
+    $skip = '^(Geometry|Collections|Threading|obj|bin)(\\|$)'
+    $count = 0
+    foreach ($file in Get-ChildItem -LiteralPath $coreDir -Recurse -File -Filter *.cs) {
+        $rel = $file.FullName.Substring($coreDir.Length).TrimStart('\')
+        if ($rel -match $skip) { continue }
+        $dest = Join-Path $target $rel
+        New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $dest -Force
+        $count++
+    }
+    Write-Host ('Core: {0} script files from {1}' -f $count, $coreDir)
+}
+
 function New-DeployStage {
     if (Test-Path -LiteralPath $script:StageDir) {
         Remove-Item -LiteralPath $script:StageDir -Recurse -Force
@@ -195,6 +214,7 @@ function New-DeployStage {
         if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination $script:StageDir -Recurse -Force }
         else { Write-Warning "Not shipped: $name (not in the mod folder)" }
     }
+    Copy-CoreScripts
     Remove-NonScriptFiles -Root $script:StageDir
     Remove-CodeComments -Root $script:StageDir
 
