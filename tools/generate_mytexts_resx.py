@@ -109,7 +109,7 @@ def render(entries):
         out.append('    <value>%s</value>' % escape(value))
         out.append('  </data>')
     out.append('</root>')
-    return '\r\n'.join(out) + '\r\n'
+    return '\n'.join(out) + '\n'   # (line endings: git's, see main)
 
 
 def keys_of(text):
@@ -130,7 +130,10 @@ def keys_of(text):
 def main():
     entries = collect()
     text = render(entries)
-    current = open(OUT, encoding='utf-8', newline='').read() if os.path.exists(OUT) else ''
+    raw = open(OUT, encoding='utf-8', newline='').read() if os.path.exists(OUT) else ''
+    # Compared and written with the checkout's line endings (CRLF with autocrlf on Windows): the content decides
+    eol = '\r\n' if '\r\n' in raw else '\n'
+    current = raw.replace('\r\n', '\n')
     old = keys_of(current)
     for key, n in sorted(keys_of(text).items(), key=lambda kv: kv[1]):
         if key not in old:
@@ -145,7 +148,7 @@ def main():
         return
     if current != text:
         with open(OUT, 'w', encoding='utf-8', newline='') as fh:
-            fh.write(text)
+            fh.write(text.replace('\n', eol))
     print('%s %s (%d strings)' % ('wrote' if current != text else 'unchanged', os.path.relpath(OUT, ROOT), len(entries)))
 
 
