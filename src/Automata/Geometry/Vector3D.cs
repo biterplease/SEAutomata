@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.CompilerServices;
 
 namespace Automata.Geometry
 {
@@ -91,6 +90,63 @@ namespace Automata.Geometry
             Vector3D axis = Math.Abs(n.X) < 0.6 ? Right : (Math.Abs(n.Y) < 0.6 ? Up : Backward);
             return Normalize(Cross(n, axis));
         }
+
+        /// <summary>Position transform (row vector times matrix, translation included).</summary>
+        public static Vector3D Transform(Vector3D v, MatrixD m)
+        {
+            Vector3D r;
+            Transform(ref v, ref m, out r);
+            return r;
+        }
+
+        public static Vector3D Transform(Vector3D v, ref MatrixD m)
+        {
+            Vector3D r;
+            Transform(ref v, ref m, out r);
+            return r;
+        }
+
+        public static void Transform(ref Vector3D v, ref MatrixD m, out Vector3D r)
+        {
+            double x = v.X * m.M11 + v.Y * m.M21 + v.Z * m.M31 + m.M41;
+            double y = v.X * m.M12 + v.Y * m.M22 + v.Z * m.M32 + m.M42;
+            double z = v.X * m.M13 + v.Y * m.M23 + v.Z * m.M33 + m.M43;
+            double w = v.X * m.M14 + v.Y * m.M24 + v.Z * m.M34 + m.M44;
+            if (w != 1.0) { double inv = 1.0 / w; x *= inv; y *= inv; z *= inv; }
+            r = new Vector3D(x, y, z);
+        }
+
+        /// <summary>Direction transform (rotation and scale only, no translation).</summary>
+        public static Vector3D TransformNormal(Vector3D v, MatrixD m)
+        {
+            Vector3D r;
+            TransformNormal(ref v, ref m, out r);
+            return r;
+        }
+
+        public static Vector3D TransformNormal(Vector3D v, ref MatrixD m)
+        {
+            Vector3D r;
+            TransformNormal(ref v, ref m, out r);
+            return r;
+        }
+
+        public static void TransformNormal(ref Vector3D v, ref MatrixD m, out Vector3D r)
+        {
+            r = new Vector3D(v.X * m.M11 + v.Y * m.M21 + v.Z * m.M31,
+                             v.X * m.M12 + v.Y * m.M22 + v.Z * m.M32,
+                             v.X * m.M13 + v.Y * m.M23 + v.Z * m.M33);
+        }
+
+        public static Vector3D operator *(Vector3D a, Vector3D b) { return new Vector3D(a.X * b.X, a.Y * b.Y, a.Z * b.Z); }
+        public static Vector3D operator /(Vector3D a, Vector3D b) { return new Vector3D(a.X / b.X, a.Y / b.Y, a.Z / b.Z); }
+        public static Vector3D operator +(Vector3D a, double s) { return new Vector3D(a.X + s, a.Y + s, a.Z + s); }
+        public static Vector3D operator -(Vector3D a, double s) { return new Vector3D(a.X - s, a.Y - s, a.Z - s); }
+
+        public double Max() { return Math.Max(X, Math.Max(Y, Z)); }
+        public double Min() { return Math.Min(X, Math.Min(Y, Z)); }
+        public double AbsMax() { return Math.Max(Math.Abs(X), Math.Max(Math.Abs(Y), Math.Abs(Z))); }
+        public bool IsValid() { return !double.IsNaN(X + Y + Z) && !double.IsInfinity(X + Y + Z); }
 
         public static Vector3D operator +(Vector3D a, Vector3D b) { return new Vector3D(a.X + b.X, a.Y + b.Y, a.Z + b.Z); }
         public static Vector3D operator -(Vector3D a, Vector3D b) { return new Vector3D(a.X - b.X, a.Y - b.Y, a.Z - b.Z); }
