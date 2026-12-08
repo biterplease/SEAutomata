@@ -1,13 +1,17 @@
 using System;
 using System.Collections.Generic;
 using Automata.Geometry;
+using Automata.Threading;
 
 namespace Automata.Collections
 {
     /// <summary>
     /// Dynamic AABB tree (Box2D-style, AVL rotations), mirrors the members of VRage's MyDynamicAABBTreeD the mod uses.
     /// Leaves store fattened boxes (grown by the extension) so small moves don't touch the tree. Nodes live in one
-    /// array; a query walks it with a reused stack, so queries don't allocate once the stack has grown.
+    /// array; queries recurse (depth = tree height) and don't allocate.
+    ///
+    /// Thread safety like VRage's tree: queries take a read lock, changes a write lock, so searches on worker threads
+    /// can read a tree the main thread updates.
     /// </summary>
     public sealed class MyDynamicAABBTreeD
     {
@@ -29,7 +33,7 @@ namespace Automata.Collections
         private readonly double multiplier;
         private Node[] nodes;
         private int root = NULL, freeList, nodeCount;
-        private readonly Stack<int> stack = new Stack<int>(64);
+        private readonly ReadWriteGate gate = new ReadWriteGate();
 
         /// <param name="extension">How much each leaf's box is grown on every side.</param>
         /// <param name="aabbMultiplier">How far ahead a move's displacement grows the box.</param>
@@ -45,36 +49,51 @@ namespace Automata.Collections
 
         public int AddProxy(ref BoundingBoxD box, object userData, uint flags, bool rebalance = true)
         {
-            int id = Allocate();
-            nodes[id].Box = new BoundingBoxD(box.Min - extension, box.Max + extension);
-            nodes[id].UserData = userData;
-            nodes[id].Flags = flags;
-            nodes[id].Height = 0;
-            Insert(id);
-            CountLeaves++;
-            return id;
+            gate.EnterWrite();
+            try
+            {
+                int id = Allocate();
+                nodes[id].Box = new BoundingBoxD(box.Min - extension, box.Max + extension);
+                nodes[id].UserData = userData;
+                nodes[id].Flags = flags;
+                nodes[id].Height = 0;
+                Insert(id);
+                CountLeaves++;
+                return id;
+            }
+            finally { gate.ExitWrite(); }
         }
 
         public void RemoveProxy(int id)
         {
-            Remove(id);
-            Free(id);
-            CountLeaves--;
+            gate.EnterWrite();
+            try
+            {
+                Remove(id);
+                Free(id);
+                CountLeaves--;
+            }
+            finally { gate.ExitWrite(); }
         }
 
         /// <summary>Moves a proxy; false when its fat box still holds the new box (nothing changed).</summary>
         public bool MoveProxy(int id, ref BoundingBoxD box, Vector3D displacement)
         {
-            if (nodes[id].Box.Contains(ref box) == ContainmentType.Contains) return false;
-            Remove(id);
-            BoundingBoxD b = new BoundingBoxD(box.Min - extension, box.Max + extension);
-            Vector3D d = displacement * multiplier;
-            if (d.X < 0) b.Min.X += d.X; else b.Max.X += d.X;
-            if (d.Y < 0) b.Min.Y += d.Y; else b.Max.Y += d.Y;
-            if (d.Z < 0) b.Min.Z += d.Z; else b.Max.Z += d.Z;
-            nodes[id].Box = b;
-            Insert(id);
-            return true;
+            gate.EnterWrite();
+            try
+            {
+                if (nodes[id].Box.Contains(ref box) == ContainmentType.Contains) return false;
+                Remove(id);
+                BoundingBoxD b = new BoundingBoxD(box.Min - extension, box.Max + extension);
+                Vector3D d = displacement * multiplier;
+                if (d.X < 0) b.Min.X += d.X; else b.Max.X += d.X;
+                if (d.Y < 0) b.Min.Y += d.Y; else b.Max.Y += d.Y;
+                if (d.Z < 0) b.Min.Z += d.Z; else b.Max.Z += d.Z;
+                nodes[id].Box = b;
+                Insert(id);
+                return true;
+            }
+            finally { gate.ExitWrite(); }
         }
 
         public T GetUserData<T>(int id) { return (T)nodes[id].UserData; }
@@ -83,52 +102,64 @@ namespace Automata.Collections
 
         public void Clear()
         {
-            for (int i = 0; i < nodes.Length; i++) nodes[i].UserData = null;
-            root = NULL;
-            CountLeaves = 0;
-            nodeCount = 0;
-            InitFreeList(0);
+            gate.EnterWrite();
+            try
+            {
+                for (int i = 0; i < nodes.Length; i++) nodes[i].UserData = null;
+                root = NULL;
+                CountLeaves = 0;
+                nodeCount = 0;
+                InitFreeList(0);
+            }
+            finally { gate.ExitWrite(); }
         }
 
         /// <summary>Adds the user data of every leaf whose (fat) box overlaps <paramref name="box"/>.</summary>
         public void OverlapAllBoundingBox<T>(ref BoundingBoxD box, List<T> result, uint requiredFlags = 0, bool clear = true)
         {
             if (clear) result.Clear();
-            if (root == NULL) return;
-            stack.Clear();
-            stack.Push(root);
-            while (stack.Count > 0)
+            gate.EnterRead();
+            try
             {
-                int id = stack.Pop();
-                if (!nodes[id].Box.Intersects(ref box)) continue;
+                if (root != NULL) QueryBox(root, ref box, result, requiredFlags);
+            }
+            finally { gate.ExitRead(); }
+        }
+
+        private void QueryBox<T>(int id, ref BoundingBoxD box, List<T> result, uint requiredFlags)
+        {
+            while (true)
+            {
+                if (!nodes[id].Box.Intersects(ref box)) return;
                 if (nodes[id].IsLeaf)
                 {
                     if ((nodes[id].Flags & requiredFlags) == requiredFlags) result.Add((T)nodes[id].UserData);
+                    return;
                 }
-                else
-                {
-                    stack.Push(nodes[id].Child1);
-                    stack.Push(nodes[id].Child2);
-                }
+                QueryBox(nodes[id].Child1, ref box, result, requiredFlags);
+                id = nodes[id].Child2;   // tail: no recursion for the second child
             }
         }
 
         public void OverlapAllBoundingSphere<T>(ref BoundingSphereD sphere, List<T> result, bool clear = true)
         {
             if (clear) result.Clear();
-            if (root == NULL) return;
-            stack.Clear();
-            stack.Push(root);
-            while (stack.Count > 0)
+            gate.EnterRead();
+            try
             {
-                int id = stack.Pop();
-                if (!nodes[id].Box.Intersects(ref sphere)) continue;
-                if (nodes[id].IsLeaf) result.Add((T)nodes[id].UserData);
-                else
-                {
-                    stack.Push(nodes[id].Child1);
-                    stack.Push(nodes[id].Child2);
-                }
+                if (root != NULL) QuerySphere(root, ref sphere, result);
+            }
+            finally { gate.ExitRead(); }
+        }
+
+        private void QuerySphere<T>(int id, ref BoundingSphereD sphere, List<T> result)
+        {
+            while (true)
+            {
+                if (!nodes[id].Box.Intersects(ref sphere)) return;
+                if (nodes[id].IsLeaf) { result.Add((T)nodes[id].UserData); return; }
+                QuerySphere(nodes[id].Child1, ref sphere, result);
+                id = nodes[id].Child2;
             }
         }
 

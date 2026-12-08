@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Automata.Collections;
 using Automata.Geometry;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -121,6 +122,60 @@ namespace Automata.Tests.Collections
             var result = new List<int>();
             tree.OverlapAllBoundingBox(ref b, result);
             CollectionAssert.AreEqual(new[] { 7 }, result);
+        }
+
+        [TestMethod]
+        public void Readers_On_Other_Threads_See_A_Consistent_Tree_While_Main_Writes()
+        {
+            var tree = new MyDynamicAABBTreeD(new Vector3D(0.2));
+            var everywhere = new BoundingBoxD(new Vector3D(-1e6), new Vector3D(1e6));
+            const int Fixed = 100;
+            for (int i = 0; i < Fixed; i++)
+            {
+                var b = new BoundingBoxD(new Vector3D(i * 3, 0, 0), new Vector3D(i * 3 + 1, 1, 1));
+                tree.AddProxy(ref b, -1 - i, 0u);   // negative: never removed
+            }
+            Exception failure = null;
+            bool stop = false;
+            var readers = new Thread[3];
+            for (int r = 0; r < readers.Length; r++)
+            {
+                readers[r] = new Thread(() =>
+                {
+                    var result = new List<int>();
+                    try
+                    {
+                        while (!Volatile.Read(ref stop))
+                        {
+                            tree.OverlapAllBoundingBox(ref everywhere, result);
+                            int fixedSeen = 0;
+                            foreach (int u in result) if (u < 0) fixedSeen++;
+                            if (fixedSeen != Fixed) throw new Exception("saw " + fixedSeen + " of the fixed leaves");
+                        }
+                    }
+                    catch (Exception e) { failure = e; }
+                });
+                readers[r].Start();
+            }
+            var rnd = new Random(3);
+            var ids = new List<int>();
+            for (int step = 0; step < 20000; step++)
+            {
+                if (ids.Count < 50 || rnd.Next(2) == 0)
+                {
+                    var b = new BoundingBoxD(new Vector3D(rnd.Next(300), rnd.Next(300), 0), new Vector3D(300, 300, 1));
+                    ids.Add(tree.AddProxy(ref b, step, 0u));
+                }
+                else
+                {
+                    int k = rnd.Next(ids.Count);
+                    tree.RemoveProxy(ids[k]);
+                    ids.RemoveAt(k);
+                }
+            }
+            Volatile.Write(ref stop, true);
+            foreach (Thread t in readers) t.Join();
+            if (failure != null) Assert.Fail(failure.ToString());
         }
 
         private static int PickKey(Random rnd, Dictionary<int, BoundingBoxD> d)

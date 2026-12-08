@@ -53,7 +53,7 @@ namespace Automata.Tests.Simulation
         public void Overlapping_Blocks_Are_Rejected()
         {
             var g = new SceneBuilder().Grid(MatrixD.Identity).Block(Vector3I.Zero, new Vector3I(1, 1, 1));
-            Assert.ThrowsException<ArgumentException>(() => g.Block(Vector3I.One, new Vector3I(2, 2, 2)));
+            Assert.ThrowsExactly<ArgumentException>(() => g.Block(Vector3I.One, new Vector3I(2, 2, 2)));
         }
 
         [TestMethod]
