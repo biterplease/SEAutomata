@@ -7,6 +7,10 @@ using VRageMath;
 using Automata.Pathfinding;
 using Automata.Util.Logging;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     /// <summary>
@@ -73,7 +77,7 @@ namespace Automata.Drone
                 PathQuery pq;
                 BuildPathQuery(out pq);
                 pq.SeeAll = true;
-                pq.IgnoreGrid = slim.CubeGrid;
+                pq.IgnoreGrid = Pathfinding.Pathfinder.Entry(slim.CubeGrid);
                 pq.IgnoreMin = slim.Min;
                 pq.IgnoreMax = slim.Max;
                 MatrixD att = flightState.WorldMatrix;

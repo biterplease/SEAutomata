@@ -627,13 +627,14 @@ namespace Automata.Drone
         private readonly List<VRage.Game.ModAPI.IMyCubeGrid> pathOwnGrids = new List<VRage.Game.ModAPI.IMyCubeGrid>();
 
         // The path checks' own grids (never obstacles): the drone's, and on the way to / in a quarry lane its lane mates'
-        private List<VRage.Game.ModAPI.IMyCubeGrid> PathOwnGrids()
+        private readonly List<long> pathOwnGridIds = new List<long>();
+        private List<long> PathOwnGrids()
         {
             if (!(quarryPlanned || quarryActive)) return droneGrids;
             pathOwnGrids.Clear();
             pathOwnGrids.AddRange(droneGrids);
             for (int i = 0; i < allDrones.Count; i++) if (QuarryLaneMate(allDrones[i])) pathOwnGrids.AddRange(allDrones[i].droneGrids);
-            return pathOwnGrids;
+            return Pathfinding.Pathfinder.Ids(pathOwnGrids, pathOwnGridIds);
         }
 
         // Preparation done: drill off, back out the way it came

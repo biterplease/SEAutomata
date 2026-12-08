@@ -47,7 +47,7 @@ namespace Automata.Orchestrator
         #region Server
         private void UpdateLanes10()
         {
-            var lanes = Pathfinding.PathfindingManager.Instance != null ? Pathfinding.PathfindingManager.Instance.Lanes : null;
+            var lanes = Pathfinding.Pathfinder.Lanes;
             if (lanes == null) return;
             // A player's command (once)
             string cmd = settings.LaneCommand ?? "";
@@ -130,7 +130,7 @@ namespace Automata.Orchestrator
         // the nearest node (dropped if its order finds nothing), its spot not a node
         private void TraceJobLane(JobAnnouncement ja)
         {
-            var lanes = Pathfinding.PathfindingManager.Instance != null ? Pathfinding.PathfindingManager.Instance.Lanes : null;
+            var lanes = Pathfinding.Pathfinder.Lanes;
             if (lanes == null || ja.Type == JobType.DesignatorEngage || ja.Type == JobType.DesignatorEscort) return;
             if (block.CubeGrid == null || !block.CubeGrid.IsStatic)   // a moving orchestrator has no base to trace from
             {
@@ -313,7 +313,7 @@ namespace Automata.Orchestrator
                 // The id the lanes use for it (FindPlace's: the lowest grid id of the group it finds there)
                 long id;
                 bool natural, isBase;
-                var lanes = Pathfinding.PathfindingManager.Instance != null ? Pathfinding.PathfindingManager.Instance.Lanes : null;
+                var lanes = Pathfinding.Pathfinder.Lanes;
                 node.Id = lanes != null && lanes.Locate(centre, out id, out natural, out isBase) && isBase ? id : node.Members[0];
                 if (fresh && Log.DebugEnabled)
                     Log.Debug("Orchestrator {0}: lane graph: {1} bases within {2:F0} m of each other are one node (between them, radius {3:F0} m)", entityId, count, Pathfinding.FlightLanes.BASE_MERGE_RANGE, node.Radius);
@@ -390,8 +390,8 @@ namespace Automata.Orchestrator
         private void ApplyLaneObstructions(JobStatusReport r)
         {
             if (r.LaneObstructions == null || r.LaneObstructions.Count == 0) return;
-            var pm = Pathfinding.PathfindingManager.Instance;
-            if (pm == null || pm.Lanes == null) return;
+            var pm = Core.Pathfinding.PathfindingManager.Instance;
+            if (pm == null || Pathfinding.Pathfinder.Lanes == null) return;
             if (appliedObstructions.Count > 512) appliedObstructions.Clear();
             for (int i = 0; i < r.LaneObstructions.Count; i++)
             {
@@ -400,18 +400,18 @@ namespace Automata.Orchestrator
                 if (o.Kind == Pathfinding.FlightLanes.GAVE_UP)
                 {
                     if (Log.DebugEnabled) Log.Debug("Orchestrator {0}: drone {1} gave up waiting at an entrance of lane L{2}", entityId, r.DroneEntityId, o.Lane);
-                    pm.Lanes.GaveUp(Entity.EntityId, o.Lane, o.Id);
+                    Pathfinding.Pathfinder.Lanes.GaveUp(Entity.EntityId, o.Lane, o.Id);
                     continue;
                 }
                 if (o.Kind == Pathfinding.FlightLanes.CLEAR)
                 {
                     if (Log.DebugEnabled) Log.Debug("Orchestrator {0}: drone {1} flew lane L{2} clear end to end", entityId, r.DroneEntityId, o.Lane);
-                    pm.Lanes.Verified(Entity.EntityId, o.Lane, o.Revision, pm);
+                    Pathfinding.Pathfinder.Lanes.Verified(Entity.EntityId, o.Lane, o.Revision, pm);
                     continue;
                 }
                 var detour = new List<Vector3D>();
                 if (o.Detour != null) for (int k = 0; k < o.Detour.Count; k++) detour.Add(o.Detour[k].ToVector3D());
-                pm.Lanes.Obstructed(Entity.EntityId, o.Lane, o.AB, o.A.ToVector3D(), o.B.ToVector3D(), detour, o.What ?? "something", pm);
+                Pathfinding.Pathfinder.Lanes.Obstructed(Entity.EntityId, o.Lane, o.AB, o.A.ToVector3D(), o.B.ToVector3D(), detour, o.What ?? "something", pm);
             }
         }
 

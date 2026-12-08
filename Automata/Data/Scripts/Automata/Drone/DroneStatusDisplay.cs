@@ -142,9 +142,9 @@ namespace Automata.Drone
             if (!dirty) return;
             dirty = false;
             if (!feeder.HasViewers) return;          // the lines are kept; nothing is built for nobody
-            double t = Util.PerfStats.Start();
+            double t = Core.Util.PerfStats.Start();
             try { Send(settings); }
-            finally { Util.PerfStats.Stop(Util.PerfStats.DroneLcd, t); }
+            finally { Core.Util.PerfStats.Stop(Core.Util.PerfStats.DroneLcd, t); }
         }
 
         private void Send(DroneControllerSettings settings)

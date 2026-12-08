@@ -7,6 +7,10 @@ using VRageMath;
 using Automata.Pathfinding;
 using Automata.Util.Logging;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     /// <summary>
@@ -104,7 +108,7 @@ namespace Automata.Drone
         {
             if (pm.HullFits(ref q, spot)) return true;
             MatrixD f = MatrixD.CreateWorld(Vector3D.Zero, forward, up);
-            return pm.HullFitsOriented(ref q, spot, ref f, Pathfinding.Clearances.FINE);
+            return pm.HullFitsOriented(ref q, spot, ref f, Core.Pathfinding.Clearances.FINE);
         }
 
         /// <summary>
@@ -120,7 +124,7 @@ namespace Automata.Drone
             PathQuery q;
             BuildPathQuery(out q);
             pm.BeginPlan();
-            return pm.ClearRun(ref q, ref q.Controller, hullCentre, dir, len, Pathfinding.Clearances.WORK, out blocker);
+            return pm.ClearRun(ref q, ref q.Controller, hullCentre, dir, len, Core.Pathfinding.Clearances.WORK, out blocker);
         }
 
         // Docking / undocking: no turning to another attitude for a route (held Lazy Theta* routes), no contact replans

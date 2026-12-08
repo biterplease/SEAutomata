@@ -473,7 +473,7 @@ namespace Automata.Drone
         {
             bool was = recoverPlanning, wasAsync = asyncPlanOk;
             recoverPlanning = true;
-            var pm = Pathfinding.PathfindingManager.Instance;
+            var pm = Core.Pathfinding.PathfindingManager.Instance;
             async = async && pm != null && pm.Searches != null;
             asyncPlanOk = async;
             bool pending = false;
@@ -545,14 +545,14 @@ namespace Automata.Drone
             else
             {
 #if PERF
-                bool statsOuter = Pathfinding.RouteStats.BeginDock();
-                long statsT0 = Pathfinding.RouteStats.Now();
+                bool statsOuter = Core.Pathfinding.RouteStats.BeginDock();
+                long statsT0 = Core.Pathfinding.RouteStats.Now();
 #endif
                 prep = PrepareDock(target, mi, dockOffset, dockForward, dockUp);
 #if PERF
-                Pathfinding.PathQuery statsQuery;
+                Core.Pathfinding.PathQuery statsQuery;
                 BuildPathQuery(out statsQuery);
-                Pathfinding.RouteStats.EndDock(statsOuter, statsT0, ref statsQuery, flightState.WorldMatrix.Translation, target.GetPosition(), prep != null,
+                Core.Pathfinding.RouteStats.EndDock(statsOuter, statsT0, ref statsQuery, flightState.WorldMatrix.Translation, target.GetPosition(), prep != null,
                                                prep == null ? null : prep.Corridor ? "corridor" : prep.Compact ? "compact" : "approach line");   // (the reason: the dock's log line)
 #endif
             }
@@ -758,13 +758,13 @@ namespace Automata.Drone
             if (dockCorridor)
                 for (int i = 1; i < dockCorridorPts.Count; i++)
                 {
-                    FlightOrder leg = QueueGoTo(dockCorridorPts[i], Pathfinding.WaypointBehavior.FullStop, 0);
+                    FlightOrder leg = QueueGoTo(dockCorridorPts[i], Core.Pathfinding.WaypointBehavior.FullStop, 0);
                     leg.ReferenceOffset = Vector3DData.FromVector3D(HullCentreLocal);
                     SetExplicitAttitude(leg, false, ref hm, dockFrame.Forward, dockFrame.Up);
                     MakeCorridorLeg(leg, slow, dockLineTol);
                     dockCorridorLegs.Add(leg);
                 }
-            FlightOrder order = QueueGoTo(AnchorToWorldPoint(ref hm, connectorLocal), Pathfinding.WaypointBehavior.FullStop, 0);
+            FlightOrder order = QueueGoTo(AnchorToWorldPoint(ref hm, connectorLocal), Core.Pathfinding.WaypointBehavior.FullStop, 0);
             order.TargetLocal = Vector3DData.FromVector3D(connectorLocal);
             order.ApproachFromLocal = order.TransitStartLocal = Vector3DData.FromVector3D(approachLocal);
             order.UseApproachLine = true;

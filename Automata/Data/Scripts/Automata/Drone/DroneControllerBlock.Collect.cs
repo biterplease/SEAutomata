@@ -10,6 +10,10 @@ using Automata.Pathfinding;
 using Automata.Util.Logging;
 using Automata.Util.Strings;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     /// <summary>
@@ -734,11 +738,11 @@ namespace Automata.Drone
                 if (back > HARVEST_LINE_BACK) { why = string.Format("no stand-off on the beam's line within {0:F0} m with the drone clear over the plot", HARVEST_LINE_BACK); continue; }
                 standoff = work - beam * (back + HARVEST_LINE_RUN);
                 string blocker;
-                if (!pm.RealSweepClear(ref q, ref frame, standoff - off, work - off, Pathfinding.Clearances.TOUCH, true, out blocker)) { why = "in along the beam's line: " + blocker + " in the way"; continue; }
+                if (!pm.RealSweepClear(ref q, ref frame, standoff - off, work - off, Core.Pathfinding.Clearances.TOUCH, true, out blocker)) { why = "in along the beam's line: " + blocker + " in the way"; continue; }
                 // The drone gets to the stand-off level (its direct legs checked that), then turns to the work attitude
                 // there: a long drone tilting nose down swings its nose down and its tail up (a roof, the plots)
                 MatrixD level = LevelAttitude();
-                if (!pm.RealTurnClear(ref q, ref level, ref frame, standoff - off, Pathfinding.Clearances.TOUCH, out blocker)) { why = "turning to the work attitude at the stand-off: " + blocker + " in the way"; continue; }
+                if (!pm.RealTurnClear(ref q, ref level, ref frame, standoff - off, Core.Pathfinding.Clearances.TOUCH, out blocker)) { why = "turning to the work attitude at the stand-off: " + blocker + " in the way"; continue; }
                 return true;
             }
             return false;
@@ -759,13 +763,13 @@ namespace Automata.Drone
             if (!RealShapeQuery(out pm, out q)) return false;
             string blocker;
             double run;
-            if (!pm.RealSweepClear(ref q, ref dockFrame, dockedHull, dockedHull + axis * COMPACT_DOCK_OUT, Pathfinding.Clearances.FINE, true, out blocker, out run))
+            if (!pm.RealSweepClear(ref q, ref dockFrame, dockedHull, dockedHull + axis * COMPACT_DOCK_OUT, Core.Pathfinding.Clearances.FINE, true, out blocker, out run))
                 run = Math.Max(0, run - 0.05);
             if (run < COMPACT_DOCK_MIN) { why = "straight out along the axis: " + blocker + " in the way"; return false; }
             MatrixD level = LevelAttitude();
             for (double d = run; d >= COMPACT_DOCK_MIN - 1e-6; d -= 0.25)
             {
-                if (pm.RealTurnClear(ref q, ref level, ref dockFrame, dockedHull + axis * d, Pathfinding.Clearances.TOUCH, out blocker)) { outDist = d; return true; }
+                if (pm.RealTurnClear(ref q, ref level, ref dockFrame, dockedHull + axis * d, Core.Pathfinding.Clearances.TOUCH, out blocker)) { outDist = d; return true; }
                 why = string.Format("turning to the dock attitude {0:F1} m out: {1} in the way", d, blocker);
             }
             return false;

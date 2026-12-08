@@ -11,6 +11,10 @@ using Automata.Util.Logging;
 using VRage.Utils;
 using Automata.Util.Strings;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     /// <summary>
@@ -59,7 +63,7 @@ namespace Automata.Drone
         private bool TakingOff(Vector3D hullCentre)
         {
             if (!flightState.InGravity) return false;
-            double h = PathfindingManager.HeightAboveTerrain(hullCentre);
+            double h = Pathfinding.Pathfinder.Manager.HeightAboveTerrain(hullCentre);
             return h != double.MaxValue && h < TerrainNeed();
         }
         private FlightOrder legChecked;
@@ -99,8 +103,8 @@ namespace Automata.Drone
             var pf = AutomataSession.GetConfig().Pathfinding;
             var asleep = settings != null ? settings.SleepingBlockIds : null;
             bool noCamera = pf.RequireCamerasForPathfinding(), noSensor = pf.RequireSensorsForPathfinding();
-            for (int i = 0; i < cameraBlocks.Count && noCamera; i++) if (PathfindingManager.InstrumentOn(cameraBlocks[i], asleep)) noCamera = false;
-            for (int i = 0; i < sensors.Count && noSensor; i++) if (PathfindingManager.InstrumentOn(sensors[i], asleep)) noSensor = false;
+            for (int i = 0; i < cameraBlocks.Count && noCamera; i++) if (Pathfinding.Pathfinder.InstrumentOn(cameraBlocks[i], asleep)) noCamera = false;
+            for (int i = 0; i < sensors.Count && noSensor; i++) if (Pathfinding.Pathfinder.InstrumentOn(sensors[i], asleep)) noSensor = false;
             if (noCamera && noSensor) return Loc.T(MyStrings.Drone_WarnNoSensorOrCamera);
             if (noCamera) return Loc.T(MyStrings.Drone_WarnNoCameraDetected);
             if (noSensor) return Loc.T(MyStrings.Drone_WarnNoSensorDetected);
@@ -110,7 +114,7 @@ namespace Automata.Drone
         private bool AnyCameraOn()
         {
             var asleep = settings != null ? settings.SleepingBlockIds : null;
-            for (int i = 0; i < cameraBlocks.Count; i++) if (PathfindingManager.InstrumentOn(cameraBlocks[i], asleep)) return true;
+            for (int i = 0; i < cameraBlocks.Count; i++) if (Pathfinding.Pathfinder.InstrumentOn(cameraBlocks[i], asleep)) return true;
             return false;
         }
 
@@ -123,6 +127,9 @@ namespace Automata.Drone
             if (!replanning) ResetFreeFlightWatch();   // (a replan goes on with the flight's counts)
         }
 
+        // The cameras / sensors as the planner reads them, refilled by each query (no allocation per query)
+        private readonly List<SensorView> pathCameraViews = new List<SensorView>(), pathSensorViews = new List<SensorView>();
+
         private void BuildPathQuery(out PathQuery q)
         {
             q = new PathQuery
@@ -131,8 +138,8 @@ namespace Automata.Drone
                 Owner = Entity.EntityId,
                 LocalHull = localHullBox,
                 OwnGrids = PathOwnGrids(),   // (quarry lane mates too)
-                Cameras = cameraBlocks,
-                Sensors = sensors,
+                Cameras = Pathfinding.Pathfinder.Views(cameraBlocks, settings != null ? settings.SleepingBlockIds : null, pathCameraViews),
+                Sensors = Pathfinding.Pathfinder.Views(sensors, settings != null ? settings.SleepingBlockIds : null, pathSensorViews),
                 GravityUp = flightState.InGravity ? flightState.GravityUp : Vector3D.Zero,
                 // (every drone the same, by the clearance ladder: a harvester's routes start at its tightest step, StartFactor)
                 Clearance = AutomataSession.GetConfig().Pathfinding.ObstacleClearance * planFactor,   // (detours: the same as the checks')
@@ -149,7 +156,7 @@ namespace Automata.Drone
                 // Every flight; the planner drops it for hops shorter than the altitude (work at ground level) and the
                 // route takes off / lands straight up / down at the ends, so connectors and blocks on the ground are reached
                 MinAltitude = settings != null && !SweepIgnoresMinAltitude && !CompactFlight ? settings.MinAltitude : 0,   // (a scout sweep in gravity: low; harvesters: indoors)
-                ExactAtTightest = BerthNow(planFactor) <= Pathfinding.Clearances.MIN + 1e-6,
+                ExactAtTightest = BerthNow(planFactor) <= Core.Pathfinding.Clearances.MIN + 1e-6,
             };
         }
 
@@ -165,12 +172,12 @@ namespace Automata.Drone
 
         /// <summary>Same; 'startForward' / 'startUp': the attitude the drone will have at 'start' (default: now).</summary>
         // Clearance by failed plans (2026-11-13): no route to a goal with the clearance (ObstacleClearance, for the checks and
-        // the detours alike) - half of it, again, down to Pathfinding.Clearances.MIN; back to all of it for another goal. The
+        // the detours alike) - half of it, again, down to Core.Pathfinding.Clearances.MIN; back to all of it for another goal. The
         // legs of such a route fly slower where it is tight (LegSpeedByClearance).
 
         /// <summary>
         /// Where a drone's clearance ladder starts (a factor of ObstacleClearance): 1, the full clearance; harvesters
-        /// (indoors: a 2 m drone under a 3.5 m roof) at Pathfinding.Clearances.MIN. The only difference left between them: the same
+        /// (indoors: a 2 m drone under a 3.5 m roof) at Core.Pathfinding.Clearances.MIN. The only difference left between them: the same
         /// planner chain, leg checks and ladder for every drone (2026-11-18; harvesters had their own direct legs, a fixed
         /// clearance and their own leg checks).
         /// </summary>
@@ -178,7 +185,7 @@ namespace Automata.Drone
         {
             if (!CompactFlight) return 1;
             double full = BerthNow(1);
-            return full > Pathfinding.Clearances.MIN ? Pathfinding.Clearances.MIN / full : 1;
+            return full > Core.Pathfinding.Clearances.MIN ? Core.Pathfinding.Clearances.MIN / full : 1;
         }
 
         /// <summary>
@@ -187,11 +194,11 @@ namespace Automata.Drone
         /// isn't used: the route is for drones of every shape, 2026-11-14), so each link is one the planner will find clear. The legs between consecutive samples stay as flown (logged when they look blocked:
         /// a corner cut between samples - record more often).
         /// </summary>
-        private void SimplifyRecorded(Pathfinding.PathfindingManager pm, List<Vector3D> pts, List<Vector3D> fwds, List<Vector3D> ups)
+        private void SimplifyRecorded(Core.Pathfinding.PathfindingManager pm, List<Vector3D> pts, List<Vector3D> fwds, List<Vector3D> ups)
         {
             double was = planFactor;
-            planFactor = Pathfinding.Clearances.MIN / Math.Max(Pathfinding.Clearances.MIN, BerthNow(1));
-            Pathfinding.PathQuery q;
+            planFactor = Core.Pathfinding.Clearances.MIN / Math.Max(Core.Pathfinding.Clearances.MIN, BerthNow(1));
+            Core.Pathfinding.PathQuery q;
             BuildPathQuery(out q);
             planFactor = was;
             q.SeeAll = true;   // every known block counts: the drone (at the route's end) sees little of it - a shortcut
@@ -209,7 +216,7 @@ namespace Automata.Drone
                     if (!clear(pts[i], pts[i + 1], fwds[i], ups[i]))
                     {
                         var hb = pm.LastHitBlock;
-                        Log.Debug("Drone {0}: recorded leg {1} -> {2} ({3:F1} m) looks blocked at {4:F2} m clearance by {5} at {6}: kept as flown", Entity.EntityId, i, i + 1, Vector3D.Distance(pts[i], pts[i + 1]), q.Berth, hb != null ? PathfindingManager.BlockName(hb) : "?", hb != null ? hb.Position.ToString() : "?");
+                        Log.Debug("Drone {0}: recorded leg {1} -> {2} ({3:F1} m) looks blocked at {4:F2} m clearance by {5} at {6}: kept as flown", Entity.EntityId, i, i + 1, Vector3D.Distance(pts[i], pts[i + 1]), q.Berth, hb != null ? PathfindingManager.BlockName(hb) : "?", hb != null ? hb.Min.ToString() : "?");
                     }
             var raw = new List<Vector3D>(pts);
             var rawAtt = new List<KeyValuePair<Vector3D, Vector3D>>(pts.Count);
@@ -272,7 +279,7 @@ namespace Automata.Drone
             double startFactor = planFactor;
             // The escalation, by cost (2026-11-13). From here, PlanRoute's chain: 1. players' custom routes, 2. the straight
             // line, 3. the shared memory, 4. Lazy Theta* (queued: the drone waits), 5. the block lattice - at the full
-            // clearance, then at half of it, down to Pathfinding.Clearances.MIN. No way at any: 6. from the spots round it, the way
+            // clearance, then at half of it, down to Core.Pathfinding.Clearances.MIN. No way at any: 6. from the spots round it, the way
             // back, a reposition (PlanPathCheap: the cheap stages only, the full clearance again).
             while (true)
             {
@@ -297,8 +304,8 @@ namespace Automata.Drone
                 }
                 if (points.Count > count) points.RemoveRange(count, points.Count - count);
                 double berth = BerthNow(planFactor);
-                if (berth <= Pathfinding.Clearances.MIN + 1e-6) break;
-                planFactor = Math.Max(planFactor * 0.5, Pathfinding.Clearances.MIN / Math.Max(Pathfinding.Clearances.MIN, BerthNow(1)));
+                if (berth <= Core.Pathfinding.Clearances.MIN + 1e-6) break;
+                planFactor = Math.Max(planFactor * 0.5, Core.Pathfinding.Clearances.MIN / Math.Max(Core.Pathfinding.Clearances.MIN, BerthNow(1)));
                 if (Log.DebugEnabled) Log.Debug("Drone {0}: no route {1:F0} m with {2:F2} m clearance: trying {3:F2} m", Entity.EntityId, Vector3D.Distance(start, goal), berth, BerthNow(planFactor));
             }
             // (if that finds nothing either, the next ask for this goal starts at the tightest clearance: the wider ones
@@ -589,7 +596,7 @@ namespace Automata.Drone
                 // lane's orchestrator (with the way round), which redraws the lane
                 if (laneName != null && i > laneFirst && i <= laneLast && (rr == RouteResult.Blocked || points.Count > before))
                 {
-                    QueueLaneObstruction(lane.Number, lane.AB, laneName, from, to, points, before, rr == RouteResult.Blocked, pm.StretchObstacle(ref q, from, to));
+                    QueueLaneObstruction(lane.Number, lane.AB, laneName, from, to, points, before, rr == RouteResult.Blocked, Pathfinding.Pathfinder.EntityOf(pm.StretchObstacle(ref q, from, to)));
                     laneName = null;
                 }
                 if (usePathfinder && rr == RouteResult.Blocked)
@@ -842,15 +849,15 @@ namespace Automata.Drone
             PathQuery q;
             BuildPathQuery(out q);
             q.SeeAll = true;
-            q.Berth = Pathfinding.Clearances.WORK;
+            q.Berth = Core.Pathfinding.Clearances.WORK;
             q.StrictEnds = true;
-            q.IgnoreGrid = targetGrid;   // the block worked on (its cells): the tool reaches into it
+            q.IgnoreGrid = Pathfinding.Pathfinder.Entry(targetGrid);   // the block worked on (its cells): the tool reaches into it
             q.IgnoreMin = targetMin;
             q.IgnoreMax = targetMax;
             MatrixD att = frame;
             Vector3D h;
             VRage.ModAPI.IMyEntity e;
-            // Straight in, the hull (plus Pathfinding.Clearances.WORK around it) from the approach point to where it works, its
+            // Straight in, the hull (plus Core.Pathfinding.Clearances.WORK around it) from the approach point to where it works, its
             // front WORK_STANDOFF off the face plane: neighbours flush with the face don't count, anything sticking out
             // within the berth does (another block, another drone)
             Vector3D hullWork = sphereCentre + hullFromTool;
@@ -865,7 +872,7 @@ namespace Automata.Drone
             else if (frontGap < WORK_STANDOFF && (along >= 0.999 || frontGap >= 0))
                 hullWork += dirA * ((WORK_STANDOFF - frontGap) / Math.Max(0.5, along));
             // Weld sites: built neighbours of the target in the way by their cells are checked by their real shape
-            if (siteWeld && targetGrid != null && WELDER_USE_NEIGHBOR_SHAPES) q.RealShapeGrid = targetGrid;
+            if (siteWeld && targetGrid != null && WELDER_USE_NEIGHBOR_SHAPES) q.RealShapeGrid = Pathfinding.Pathfinder.Entry(targetGrid);
             if (pm.SegmentBlocked(ref q, ref att, approach + hullFromTool, hullWork, 0.5, out h, out e, true, false))
             {
                 // Weld sites: the bounding box doesn't fit; the drone's real shape (a welder snout between neighbours) may
@@ -873,7 +880,7 @@ namespace Automata.Drone
                       && ShapeWayInFree(pm, q, ref att, ref mount, ref frame, approach, sphereCentre, point, dirW, dirA, limited, out e)))
                 {
                     workSiteHullPastFace = limited && frontGap < 0;   // the attitude, not the cell: every cell of this side fails alike
-                    workSiteWhy = DescribeWayInBlocked(pm.LastHitBlock, e, targetGrid, point, dirW);
+                    workSiteWhy = DescribeWayInBlocked(Pathfinding.Pathfinder.SlimOf(pm.LastHitBlock), e, targetGrid, point, dirW);
                     return false;
                 }
                 siteByShape++;
@@ -882,9 +889,9 @@ namespace Automata.Drone
             if (flightState.InGravity && Vector3D.Dot(dirA, flightState.GravityUp) < -0.3)
             {
                 Vector3D gUp = flightState.GravityUp;
-                double below = PathfindingManager.HullHalfSizeAlong(ref q, ref att, gUp) + Pathfinding.Clearances.WORK;
-                double atWork = PathfindingManager.HeightAboveTerrain(hullWork) - below;
-                double atApproach = PathfindingManager.HeightAboveTerrain(approach + hullFromTool) - below;
+                double below = PathfindingManager.HullHalfSizeAlong(ref q, ref att, gUp) + Core.Pathfinding.Clearances.WORK;
+                double atWork = Pathfinding.Pathfinder.Manager.HeightAboveTerrain(hullWork) - below;
+                double atApproach = Pathfinding.Pathfinder.Manager.HeightAboveTerrain(approach + hullFromTool) - below;
                 if (atWork < 0 || atApproach < 0)
                 {
                     workSiteWhy = string.Format("from below: the hull would be {0:F1} m into the ground", -Math.Min(atWork, atApproach));
@@ -901,10 +908,10 @@ namespace Automata.Drone
 
         /// <summary>
         /// The drone's real shape (HullShape boxes) straight in from the approach point to the work position: each box
-        /// swept on its own (berth Pathfinding.Clearances.FINE), the front WORK_STANDOFF off the face as for the bounding box. 'q' is a
+        /// swept on its own (berth Core.Pathfinding.Clearances.FINE), the front WORK_STANDOFF off the face as for the bounding box. 'q' is a
         /// copy (its hull box is replaced per shape box). True: no box hits anything.
         /// </summary>
-        private bool ShapeWayInFree(Pathfinding.PathfindingManager pm, PathQuery q, ref MatrixD att, ref ToolMount mount, ref MatrixD frame,
+        private bool ShapeWayInFree(Core.Pathfinding.PathfindingManager pm, PathQuery q, ref MatrixD att, ref ToolMount mount, ref MatrixD frame,
                                     Vector3D approach, Vector3D sphereCentre, Vector3D point, Vector3D dirW, Vector3D dirA, bool limited,
                                     out VRage.ModAPI.IMyEntity hitEntity)
         {
@@ -920,14 +927,14 @@ namespace Automata.Drone
                 var b = shape[i];
                 Vector3D c = ctrlWork + Vector3D.TransformNormal(b.Center, frame);
                 Vector3D hb = b.HalfExtents;
-                double half = Pathfinding.PathfindingManager.HalfSizeAlong(ref frame, ref hb, dirW);
+                double half = Core.Pathfinding.PathfindingManager.HalfSizeAlong(ref frame, ref hb, dirW);
                 frontGap = Math.Min(frontGap, Vector3D.Dot(c - point, dirW) - half);
             }
             double along = Vector3D.Dot(dirA, dirW);
             if (limited && frontGap < 0) q.IgnoreGrid = null;
             else if (frontGap < WORK_STANDOFF && (along >= 0.999 || frontGap >= 0))
                 ctrlWork += dirA * ((WORK_STANDOFF - frontGap) / Math.Max(0.5, along));
-            q.Berth = Pathfinding.Clearances.FINE;
+            q.Berth = Core.Pathfinding.Clearances.FINE;
             q.HullCentred = false;
             Vector3D h;
             for (int i = 0; i < shape.Count; i++)
@@ -942,7 +949,7 @@ namespace Automata.Drone
         private string SiteShapeNote()
         {
             if (!siteWeld) return "";
-            var pm = Pathfinding.PathfindingManager.Instance;
+            var pm = Core.Pathfinding.PathfindingManager.Instance;
             int clears = pm != null ? pm.RealShapeClears : 0, rays = pm != null ? pm.RealShapeRays : 0;
             if (siteByShape == 0 && clears == 0) return "";
             return string.Format(" ({0} site(s) fit by the drone's shape, {1} neighbour cell(s) clear by their real shape, {2} rays)", siteByShape, clears, rays);
@@ -953,7 +960,7 @@ namespace Automata.Drone
 
         /// <summary>
         /// m out from the sphere centre along 'dirA' where the hull, in the work attitude, clears the face plane by
-        /// Pathfinding.Clearances.WORK: the first approach point tried (WithTurnRoom moves it out until the turn there is free).
+        /// Core.Pathfinding.Clearances.WORK: the first approach point tried (WithTurnRoom moves it out until the turn there is free).
         /// </summary>
         private double ClosestApproach(Vector3D point, Vector3D dirW, Vector3D dirA, Vector3D sphereCentre, Vector3D hullFromTool, ref MatrixD frame)
         {
@@ -961,7 +968,7 @@ namespace Automata.Drone
             double halfAlongW = PathfindingManager.HalfSizeAlong(ref frame, ref half, dirW);
             double centreOut = Vector3D.Dot(sphereCentre + hullFromTool - point, dirW);   // hull centre over the face, working
             double along = Math.Max(0.3, Vector3D.Dot(dirA, dirW));
-            double d = (halfAlongW + Pathfinding.Clearances.WORK - centreOut) / along;
+            double d = (halfAlongW + Core.Pathfinding.Clearances.WORK - centreOut) / along;
             return MathHelperD.Clamp(d, MIN_APPROACH_RUN, ManoeuvreDistance());
         }
 
@@ -986,7 +993,7 @@ namespace Automata.Drone
             double offFace = 0, aside = 0;
             if (hitBlock != null)
             {
-                what = string.Format("{0} at {1}", PathfindingManager.BlockName(hitBlock), hitBlock.Min);
+                what = string.Format("{0} at {1}", Pathfinding.Pathfinder.BlockName(hitBlock), hitBlock.Min);
                 Vector3D c = grid.GridIntegerToWorld(hitBlock.Position);
                 offFace = Vector3D.Dot(c - facePoint, normal);
                 aside = Vector3D.Reject(c - facePoint, normal).Length();
@@ -1034,12 +1041,12 @@ namespace Automata.Drone
             PathQuery q;
             BuildPathQuery(out q);
             q.SeeAll = true;   // the work site / dock is known, not only what the instruments see from here
-            q.Berth = Pathfinding.Clearances.WORK;
+            q.Berth = Core.Pathfinding.Clearances.WORK;
             pm.BeginPlan();
             double moved = 0;
             while (true)
             {
-                if (pm.TurnSweepFree(ref q, point + hullFromPoint, ref frame, Pathfinding.Clearances.WORK)) return point;
+                if (pm.TurnSweepFree(ref q, point + hullFromPoint, ref frame, Core.Pathfinding.Clearances.WORK)) return point;
                 if (moved >= maxOut - 1e-3) break;
                 double step = Math.Min(moved < fineSpan - 1e-3 ? TURN_ROOM_FINE_STEP : TURN_ROOM_STEP, maxOut - moved);
                 point += outward * step;
@@ -1314,7 +1321,7 @@ namespace Automata.Drone
             // Taking off from the ground (or a bore hole): the first stretch is exempt as well
             double t0 = TakingOff(from) ? Math.Min(TERRAIN_WATCH_END, len) / len : 0;
             if (!blocked && flightState.InGravity && len > TERRAIN_WATCH_END + 1 && t0 < (len - TERRAIN_WATCH_END) / len
-                && PathfindingManager.TerrainTooClose(from + (to - from) * t0, from + (to - from) * ((len - TERRAIN_WATCH_END) / len), TerrainNeed(), out hit))
+                && Pathfinding.Pathfinder.Manager.TerrainTooClose(from + (to - from) * t0, from + (to - from) * ((len - TERRAIN_WATCH_END) / len), TerrainNeed(), out hit))
             {
                 blocked = true;
                 hitEntity = null;
@@ -1355,7 +1362,7 @@ namespace Automata.Drone
                 double turnDeg = MathHelperD.ToDegrees(Math.Acos(MathHelperD.Clamp(Vector3D.Dot(legAtt.Forward, flightState.WorldMatrix.Forward), -1, 1)));
                 Log.Debug("Drone {0}: leg start ({1:F0} m, {2}): {3}{6} {4:F1} m ahead (clearance {7:F2} m, the leg's attitude {8:F0}° from the drone's, {9:F1} m/s), {5}", Entity.EntityId, len, scene ? "scene" : "rays",
                           hitEntity != null ? (hitEntity.DisplayName ?? hitEntity.GetType().Name) : "obstacle", Vector3D.Distance(from, hit), ok ? "new route" : "giving up",
-                          hb != null ? string.Format(" ({0} at {1})", PathfindingManager.BlockName(hb), hb.Position) : "", q.Berth, turnDeg, flightState.LinearVelocity.Length());
+                          hb != null ? string.Format(" ({0} at {1})", PathfindingManager.BlockName(hb), hb.Min) : "", q.Berth, turnDeg, flightState.LinearVelocity.Length());
             }
             if (ok && Replan()) return;
             RouteStopped(Loc.F(MyStrings.Drone_RouteBlockedMAheadStopped, Vector3D.Distance(from, hit)));
@@ -1429,7 +1436,7 @@ namespace Automata.Drone
                 if (memoryChained)
                 {
                     if (pm.Memory != null) pm.Memory.BreakChain(Entity.EntityId);
-                    if (pm.Lanes != null) pm.Lanes.OnTripEnd(Entity.EntityId);
+                    if (Pathfinding.Pathfinder.Lanes != null) Pathfinding.Pathfinder.Lanes.OnTripEnd(Entity.EntityId);
                     memoryChained = false;
                 }
                 laneSpeedCap = double.MaxValue;
@@ -1441,7 +1448,7 @@ namespace Automata.Drone
             if (pm.Memory != null) pm.Memory.Record(Entity.EntityId, MemoryAnchor(o.AnchorEntityId), pos, hull, now, memoryLinkClear ?? (memoryLinkClear = MemoryLinkClear),
                                                     routeOwner == RouteOwner.Player);
             memoryChained = true;
-            if (pm.Lanes == null) return;
+            if (Pathfinding.Pathfinder.Lanes == null) return;
             Vector3D vel = flightState.LinearVelocity;
             double speed = vel.Length();
             double fullA = speed > 0.5 ? UsableAccel(-vel / speed) : 1;   // the most it will brake (Max thrust setting)
@@ -1452,7 +1459,7 @@ namespace Automata.Drone
                 double decel = (lastFlightVelocity - vel).Length() * TimeUtil.TICKS_PER_SECOND / 10.0;
                 if (prev > 5 && speed < prev * 0.5 && decel > Math.Max(20, 3 * fullA))
                 {
-                    string lane = pm.Lanes.Crashed(Entity.EntityId);
+                    string lane = Pathfinding.Pathfinder.Lanes.Crashed(Entity.EntityId);
                     if (lane != null)
                     {
                         string text = Loc.F(MyStrings.Drone_CrashedInLane, lane);
@@ -1463,7 +1470,7 @@ namespace Automata.Drone
             }
             lastFlightVelocity = vel;
             lastFlightVelocitySet = true;
-            laneSpeedCap = pm.Lanes.Report(Entity.EntityId, jobOrchestratorId, pos, vel, hull, fullA * TRANS_BRAKE, fullA, now);
+            laneSpeedCap = Pathfinding.Pathfinder.Lanes.Report(Entity.EntityId, jobOrchestratorId, pos, vel, hull, fullA * TRANS_BRAKE, fullA, now);
         }
 
         private void UpdateRouteWatch()
@@ -1551,7 +1558,7 @@ namespace Automata.Drone
             if (flightState.InGravity && remaining > TERRAIN_WATCH_END + 1 && !TakingOff(from))
             {
                 Vector3D tEnd = from + along / remaining * Math.Min(look, remaining - TERRAIN_WATCH_END);
-                terrain = PathfindingManager.TerrainTooClose(from, tEnd, TerrainNeed(), out hit);
+                terrain = Pathfinding.Pathfinder.Manager.TerrainTooClose(from, tEnd, TerrainNeed(), out hit);
             }
             if (!terrain && (rayLook < 1 || !pm.CheckAhead(ref q, ref legAtt, from, from + along / remaining * rayLook, out hit))) return;
             if (!terrain && ExactlyClear(pm, ref q, ref legAtt, from, from + along / remaining * rayLook, false, o == constructionOrder, "the look-ahead")) return;
@@ -1564,7 +1571,7 @@ namespace Automata.Drone
             {
                 var hb = terrain ? null : pm.LastHitBlock;
                 Log.Debug("Drone {0}: obstacle {1:F1} m ahead{3}, {2}", Entity.EntityId, Vector3D.Distance(from, hit), ok ? "new route" : "giving up",
-                          hb != null ? string.Format(" ({0} at {1} of {2}, clearance {3:F2} m)", PathfindingManager.BlockName(hb), hb.Position, hb.CubeGrid.DisplayName, q.Berth) : "");
+                          hb != null ? string.Format(" ({0} at {1} of {2}, clearance {3:F2} m)", PathfindingManager.BlockName(hb), hb.Min, hb.Grid.Name, q.Berth) : "");
             }
             if (ok && Replan()) return;
             RouteStopped(Loc.F(MyStrings.Drone_RouteBlockedMAheadStopped, Vector3D.Distance(from, hit)));
@@ -1649,7 +1656,7 @@ namespace Automata.Drone
                         {
                             var hb = pm.LastHitBlock;
                             if (Log.DebugEnabled) Log.Debug("Drone {0}: the route ahead: leg {1} of {2} blocked by {3}{4} {5:F1} m along it", Entity.EntityId, i + 1, aheadLegs.Count,
-                                                            e != null ? e.DisplayName : "?", hb != null ? string.Format(" ({0} at {1})", PathfindingManager.BlockName(hb), hb.Position) : "", Vector3D.Distance(a, hit));
+                                                            e != null ? e.DisplayName : "?", hb != null ? string.Format(" ({0} at {1})", PathfindingManager.BlockName(hb), hb.Min) : "", Vector3D.Distance(a, hit));
                             return false;
                         }
                     }
@@ -1669,9 +1676,9 @@ namespace Automata.Drone
         /// </summary>
         private bool ExactlyClear(PathfindingManager pm, ref PathQuery q, ref MatrixD att, Vector3D from, Vector3D to, bool ahead, bool work, string what)
         {
-            if (!work && BerthNow(planFactor) > Pathfinding.Clearances.MIN + 1e-6) return false;
+            if (!work && BerthNow(planFactor) > Core.Pathfinding.Clearances.MIN + 1e-6) return false;
             var hb = pm.LastHitBlock;
-            if (hb == null || hb.CubeGrid == null || !hb.CubeGrid.IsStatic) return false;   // drones, ships, rock: as they are
+            if (hb == null || hb.Grid == null || !hb.Grid.Static) return false;   // drones, ships, rock: as they are
             if (Vector3D.DistanceSquared(from, to) < 0.01) return false;
             string by;
             if (!pm.RealSweepClear(ref q, ref att, from, to, q.Berth, ahead, out by)) return false;
@@ -1681,14 +1688,14 @@ namespace Automata.Drone
 
         /// <summary>
         /// The room round the hull on a job's final move in, by tool (one table): collectors - the beam's line,
-        /// Pathfinding.Clearances.TOUCH (centimetres off a plot); welders, grinders, drills - Pathfinding.Clearances.WORK, as their site check.
+        /// Core.Pathfinding.Clearances.TOUCH (centimetres off a plot); welders, grinders, drills - Core.Pathfinding.Clearances.WORK, as their site check.
         /// </summary>
         private double WorkBerth()
         {
             if (currentJob != null)
                 for (int i = Math.Max(0, taskIndex - 1); i < currentJob.Tasks.Count && i <= taskIndex + 1; i++)
-                    if (Orchestrator.Task.KindOf(currentJob.Tasks[i].Type) == Orchestrator.TaskKind.Collect) return Pathfinding.Clearances.TOUCH;
-            return Pathfinding.Clearances.WORK;
+                    if (Orchestrator.Task.KindOf(currentJob.Tasks[i].Type) == Orchestrator.TaskKind.Collect) return Core.Pathfinding.Clearances.TOUCH;
+            return Core.Pathfinding.Clearances.WORK;
         }
 
         // The attitude the planner checked a leg with: its explicit one, else the drone's own

@@ -10,6 +10,10 @@ using Automata.Util.Logging;
 using Automata.Util.Strings;
 using Automata.VirtualNetwork;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     /// <summary>

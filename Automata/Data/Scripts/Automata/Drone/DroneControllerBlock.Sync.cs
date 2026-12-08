@@ -430,7 +430,7 @@ namespace Automata.Drone
                 }
                 case DroneAction.CommitRoute:
                 {
-                    var pm = Pathfinding.PathfindingManager.Instance;
+                    var pm = Core.Pathfinding.PathfindingManager.Instance;
                     if (p.Points == null || p.Points.Count < 2 || pm == null || pm.Memory == null) { Report(MyStrings.Drone_NavRouteNotCommitted); break; }
                     var pts = new List<Vector3D>(p.Points.Count);
                     var fwds = new List<Vector3D>(p.Points.Count);

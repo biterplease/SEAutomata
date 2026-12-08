@@ -16,6 +16,10 @@ using Automata.VirtualNetwork;
 using VRage.Utils;
 using Automata.Util.Strings;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     public enum CombatPhase : byte
@@ -347,7 +351,7 @@ namespace Automata.Drone
         private Vector3D AboveTerrain(Vector3D p, double clear)
         {
             if (!flightState.InGravity) return p;
-            double h = PathfindingManager.HeightAboveTerrain(p);
+            double h = Pathfinding.Pathfinder.Manager.HeightAboveTerrain(p);
             if (h == double.MaxValue || h >= clear) return p;
             var planet = Sandbox.Game.Entities.MyGamePruningStructure.GetClosestPlanet(p);
             if (planet == null) return p;
@@ -930,7 +934,7 @@ namespace Automata.Drone
             IMyEntity e;
             if (!pm.HullFits(ref q, station)) return false;
             if (pm.SegmentBlocked(ref q, ref q.Controller, from, station, 0.5, out hit, out e, false)) return false;
-            return !flightState.InGravity || !PathfindingManager.TerrainTooClose(from, station, DroneRadius() + 2, out hit);
+            return !flightState.InGravity || !Pathfinding.Pathfinder.Manager.TerrainTooClose(from, station, DroneRadius() + 2, out hit);
         }
 
         private void EscortRoute(int now, Vector3D station)

@@ -20,6 +20,8 @@ using VRage.Utils;
 using Automata.Util.Strings;
 using Automata.Orchestrator;
 
+using Automata.Core.Util;
+
 namespace Automata.Construction
 {
     /// <summary>
@@ -201,9 +203,9 @@ namespace Automata.Construction
             {
                 if (IsServer) {
                     Step();
-                    double tl = Util.PerfStats.Start();
+                    double tl = Core.Util.PerfStats.Start();
                     UpdateLcd();
-                    Util.PerfStats.Stop(Util.PerfStats.LcdBuild, tl);
+                    Core.Util.PerfStats.Stop(Core.Util.PerfStats.LcdBuild, tl);
                 }
                 block.RefreshCustomInfo();
             }

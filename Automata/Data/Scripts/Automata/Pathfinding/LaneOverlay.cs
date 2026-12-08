@@ -11,6 +11,10 @@ using Automata.Orchestrator;
 using Automata.Util;
 using Automata.Util.Strings;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Pathfinding
 {
     /// <summary>A lane pair's lines for the drawing (flat x, y, z), server -> client.</summary>
@@ -47,9 +51,9 @@ namespace Automata.Pathfinding
         {
             var list = new List<LaneShape>();
             var pm = PathfindingManager.Instance;
-            if (pm == null || pm.Lanes == null || identity == 0) return list;
+            if (pm == null || Pathfinder.Lanes == null || identity == 0) return list;
             var near = new List<FlightLanes.Lane>();
-            pm.Lanes.Near(centre, range, near);
+            Pathfinder.Lanes.Near(centre, range, near);
             for (int i = 0; i < near.Count; i++)
             {
                 var l = near[i];

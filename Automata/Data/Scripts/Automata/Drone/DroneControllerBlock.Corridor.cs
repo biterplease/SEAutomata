@@ -14,6 +14,10 @@ using VRage.Utils;
 using Automata.Util;
 using Automata.Util.Strings;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     /// <summary>
@@ -125,7 +129,7 @@ namespace Automata.Drone
                 {
                     Vector3D th;
                     double need = PathfindingManager.HullHalfSizeAlong(ref q, ref q.Controller, q.GravityUp) + 1;
-                    if (PathfindingManager.TerrainTooClose(turnAt + dir * 10, turnAt + dir * len, need, out th))
+                    if (Pathfinding.Pathfinder.Manager.TerrainTooClose(turnAt + dir * 10, turnAt + dir * len, need, out th))
                         len = Vector3D.Dot(th - turnAt, dir) - 5;
                 }
                 if (len >= maxLen - 0.1) return turnAt + dir * maxLen;
@@ -158,7 +162,7 @@ namespace Automata.Drone
             PathfindingManager pm;
             if (!CorridorQuery(out q, out pm)) { how = Loc.T(MyStrings.Drone_NoPathfinder); return false; }
             Vector3D exitDir;
-            if (!pm.FindCorridorAny(ref q, p0, axis, ref att, ref frame, Pathfinding.Clearances.WORK, pts, out how, out berth, out exitDir)) return false;
+            if (!pm.FindCorridorAny(ref q, p0, axis, ref att, ref frame, Core.Pathfinding.Clearances.WORK, pts, out how, out berth, out exitDir)) return false;
             corridorExitDir = exitDir;
             return true;
         }
@@ -258,7 +262,7 @@ namespace Automata.Drone
             q.Berth = cfg.Pathfinding.DockClearance;
             if (corridorIgnore != null && corridorIgnore.SlimBlock != null)
             {
-                q.IgnoreGrid = corridorIgnore.CubeGrid;
+                q.IgnoreGrid = Pathfinding.Pathfinder.Entry(corridorIgnore.CubeGrid);
                 q.IgnoreMin = corridorIgnore.SlimBlock.Min;
                 q.IgnoreMax = corridorIgnore.SlimBlock.Max;
             }

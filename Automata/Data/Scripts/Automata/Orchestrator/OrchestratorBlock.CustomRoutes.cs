@@ -35,7 +35,7 @@ namespace Automata.Orchestrator
         #region Server
         private void UpdateCustomRoutes10()
         {
-            var mem = Pathfinding.PathfindingManager.Instance != null ? Pathfinding.PathfindingManager.Instance.Memory : null;
+            var mem = Core.Pathfinding.PathfindingManager.Instance != null ? Core.Pathfinding.PathfindingManager.Instance.Memory : null;
             if (mem == null) return;
             string cmd = settings.CustomRouteCommand ?? "";
             // The command in the saved settings was carried out before the save: not again on load (a "delete all"
@@ -64,14 +64,14 @@ namespace Automata.Orchestrator
 
         private void RouteOwner(out long player, out long faction)
         {
-            Pathfinding.RouteMemory.OwnerOf(Entity.EntityId, out player, out faction);
+            Core.Pathfinding.RouteMemory.OwnerOf(Entity.EntityId, out player, out faction);
         }
 
-        private List<string> DescribeRoutes(Pathfinding.RouteMemory mem)
+        private List<string> DescribeRoutes(Core.Pathfinding.RouteMemory mem)
         {
             long player, faction;
             RouteOwner(out player, out faction);
-            var routes = new List<Pathfinding.RouteMemory.CustomRoute>();
+            var routes = new List<Core.Pathfinding.RouteMemory.CustomRoute>();
             mem.RoutesOf(player, faction, routes);
             var rows = new List<string>(routes.Count);
             var pts = new List<Vector3D>();
@@ -86,7 +86,7 @@ namespace Automata.Orchestrator
             return rows;
         }
 
-        private void RunRouteCommand(Pathfinding.RouteMemory mem, string cmd)
+        private void RunRouteCommand(Core.Pathfinding.RouteMemory mem, string cmd)
         {
             var parts = cmd.Split('|');
             if (parts.Length < 3) return;
@@ -109,7 +109,7 @@ namespace Automata.Orchestrator
                     settings.CustomRouteDrawUp = new List<double>();
                     settings.CustomRouteDrawId = id;
                     settings.CustomRouteDrawName = "";
-                    var routes = new List<Pathfinding.RouteMemory.CustomRoute>();
+                    var routes = new List<Core.Pathfinding.RouteMemory.CustomRoute>();
                     mem.RoutesOf(player, faction, routes);
                     for (int i = 0; i < routes.Count; i++)
                     {

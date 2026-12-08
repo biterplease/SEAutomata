@@ -14,6 +14,10 @@ using Automata.Util.Logging;
 using Automata.VirtualNetwork;
 using Automata.Util.Strings;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     /// <summary>
@@ -454,7 +458,7 @@ namespace Automata.Drone
         {
             if (!flightState.InGravity) return false;
             double need = hull + BerthNow(1);   // (the route clearance)
-            double h = PathfindingManager.HeightAboveTerrain(start);
+            double h = Pathfinding.Pathfinder.Manager.HeightAboveTerrain(start);
             if (h == double.MaxValue || h >= need) return false;
             Vector3D up = flightState.GravityUp;
             if (boreStartSet && boreDir.LengthSquared() > 0.5)
@@ -467,7 +471,7 @@ namespace Automata.Drone
                 {
                     start += boreStart - tool;
                     points.Add(start);
-                    h = PathfindingManager.HeightAboveTerrain(start);
+                    h = Pathfinding.Pathfinder.Manager.HeightAboveTerrain(start);
                     if (h == double.MaxValue) h = need;
                 }
             }
@@ -551,7 +555,7 @@ namespace Automata.Drone
 
         /// <summary>
         /// A grid in the bore from the drill point at 'from' to 'to' (not the drone's own; the rock it bores doesn't
-        /// count): the hull swept along it at its attitude, Pathfinding.Clearances.WORK round it, its front past the end, as far as
+        /// count): the hull swept along it at its attitude, Core.Pathfinding.Clearances.WORK round it, its front past the end, as far as
         /// the drone's instruments see. 'what': its name.
         /// </summary>
         private bool BoreBlockedAhead(Vector3D from, Vector3D to, out string what)
@@ -563,7 +567,7 @@ namespace Automata.Drone
             PathQuery q;
             BuildPathQuery(out q);
             q.NoVoxels = true;
-            q.Berth = Pathfinding.Clearances.WORK;
+            q.Berth = Core.Pathfinding.Clearances.WORK;
             pm.BeginPlan();
             Vector3D off = HullCentreWorld - from;
             Vector3D hit;
@@ -611,7 +615,7 @@ namespace Automata.Drone
                 PathQuery q;
                 BuildPathQuery(out q);
                 q.NoVoxels = true;
-                q.Berth = Pathfinding.Clearances.WORK;
+                q.Berth = Core.Pathfinding.Clearances.WORK;
                 Vector3D off = HullCentreWorld - here;
                 Vector3D from = here;
                 for (int i = 0; i < pts.Count; i++)
@@ -632,7 +636,7 @@ namespace Automata.Drone
                         double len = dir.Length();
                         dir /= len;
                         double half = PathfindingManager.HullHalfSizeAlong(ref q, ref q.Controller, dir);
-                        double run = MathHelper.Clamp(Vector3D.Dot(hit - (from + off), dir) - half - Pathfinding.Clearances.WORK, 0, len);
+                        double run = MathHelper.Clamp(Vector3D.Dot(hit - (from + off), dir) - half - Core.Pathfinding.Clearances.WORK, 0, len);
                         pts.RemoveRange(i, pts.Count - i);
                         if (run >= BACK_OUT_MIN) pts.Add(from + dir * run);
                         if (Log.DebugEnabled) Log.Debug("Drone {0}: back-out along the bore shortened: {1} behind", Entity.EntityId, name);
@@ -651,7 +655,7 @@ namespace Automata.Drone
             FlightOrder last = null;
             for (int i = 0; i < pts.Count; i++)
             {
-                FlightOrder o = i == 0 ? OrderGoTo(pts[0], here) : QueueGoTo(pts[i], Pathfinding.WaypointBehavior.FullStop, 0);
+                FlightOrder o = i == 0 ? OrderGoTo(pts[0], here) : QueueGoTo(pts[i], Core.Pathfinding.WaypointBehavior.FullStop, 0);
                 if (o == null) return false;
                 if (i == 0) o.TransitStart = o.ApproachFrom;
                 MakeDirect(o);
@@ -864,7 +868,7 @@ namespace Automata.Drone
         {
             boring = false;
             // The rock it took: read again by the next lattice over it (RockLattice)
-            var rockPm = Pathfinding.PathfindingManager.Instance;
+            var rockPm = Core.Pathfinding.PathfindingManager.Instance;
             if (rockPm != null) rockPm.ForgetRock(flightState.Position, 100);
             quarryActive = false;
             quarryPlanned = false;

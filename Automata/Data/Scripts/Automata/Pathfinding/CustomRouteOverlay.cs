@@ -12,6 +12,10 @@ using BlendTypeEnum = VRageRender.MyBillboard.BlendTypeEnum;
 using Automata.Util;
 using Automata.Util.Strings;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Pathfinding
 {
     /// <summary>A custom route's points for the drawing (flat x, y, z), server -> client.</summary>

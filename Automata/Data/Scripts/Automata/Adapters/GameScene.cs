@@ -426,7 +426,8 @@ namespace Automata.Adapters
                 Up = (byte)o.Up,
                 Grid = entry,
                 Handle = b,
-                Name = b.FatBlock != null ? b.FatBlock.DisplayNameText : b.BlockDefinition.DisplayNameText,
+                Name = SubtypeName(b),
+                DisplayName = b.FatBlock != null ? b.FatBlock.DisplayNameText : null,
             };
             var flags = SceneBlockFlags.None;
             if (b.FatBlock != null) flags |= SceneBlockFlags.Functional;
@@ -440,6 +441,13 @@ namespace Automata.Adapters
             }
             sb.Flags = flags;
             return sb;
+        }
+
+        // A block's subtype for the logs; blocks with none (the vanilla hangar door): its type
+        private static string SubtypeName(IMySlimBlock b)
+        {
+            var id = b.BlockDefinition.Id;
+            return !string.IsNullOrEmpty(id.SubtypeName) ? id.SubtypeName : id.TypeId.ToString().Replace("MyObjectBuilder_", "");
         }
 
         // Doors (open or not) and blocks being built, read again: once per frame the grid is queried

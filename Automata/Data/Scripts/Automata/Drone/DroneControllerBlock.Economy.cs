@@ -5,6 +5,10 @@ using VRageMath;
 using Automata.Util.Logging;
 using Automata.Pathfinding;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     /// <summary>
@@ -404,7 +408,7 @@ namespace Automata.Drone
             var asleep = settings != null ? settings.SleepingBlockIds : null;
             for (int i = 0; i < cameraBlocks.Count; i++)
             {
-                if (!PathfindingManager.InstrumentOn(cameraBlocks[i], asleep)) continue;
+                if (!Pathfinding.Pathfinder.InstrumentOn(cameraBlocks[i], asleep)) continue;
                 Vector3D local = Vector3D.TransformNormal(cameraBlocks[i].WorldMatrix.Forward, flightState.WorldMatrixToLocal);
                 return Base6Directions.GetClosestDirection((Vector3)local);
             }

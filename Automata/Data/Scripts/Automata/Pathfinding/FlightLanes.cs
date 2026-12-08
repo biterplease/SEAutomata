@@ -13,6 +13,11 @@ using Automata.Config;
 using Automata.Util.Logging;
 using VRage.Utils;
 
+using Automata.Core.Pathfinding;
+using PathfindingConfig = Automata.Core.Config.PathfindingConfig;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Pathfinding
 {
     /// <summary>
@@ -321,7 +326,7 @@ namespace Automata.Pathfinding
             double d = dir.Length();
             if (d < 1) return work;
             dir /= d;
-            double rock = v != null && pm != null ? pm.AsteroidRockRadius(v, c, dir, place.Sphere.Radius + 10) : 0;
+            double rock = v != null && pm != null ? pm.AsteroidRockRadius(Pathfinder.Entry(v), c, dir, place.Sphere.Radius + 10) : 0;
             if (rock <= 0) rock = d;
             return c + dir * (Math.Max(rock, d) + ROCK_END_CLEARANCE);
         }
@@ -341,7 +346,7 @@ namespace Automata.Pathfinding
             {
                 int i = start ? n - 1 - k : k;
                 if (Vector3D.DistanceSquared(pts[i], place.Sphere.Center) > reach * reach) continue;
-                if (!pm.RockNear(v, pts[i], ROCK_END_CLEARANCE)) continue;
+                if (!pm.RockNear(Pathfinder.Entry(v), pts[i], ROCK_END_CLEARANCE)) continue;
                 int cut = start ? i + 1 : n - i;
                 if (start) pts.RemoveRange(0, i + 1); else pts.RemoveRange(i, n - i);
                 if (Log.DebugEnabled) Log.Debug("Lanes: line to {0} cut {1} point(s) short: rock within {2:F0} m", place.Name, cut, ROCK_END_CLEARANCE);
@@ -528,7 +533,7 @@ namespace Automata.Pathfinding
                     continue;
                 }
                 var v = e as MyVoxelBase;
-                if (v != null && !gravity && PathfindingManager.IsAsteroid(v))
+                if (v != null && !gravity && Automata.Adapters.GameScene.IsAsteroid(v))
                 {
                     var s = v.PositionComp.WorldVolume;
                     double d = Math.Max(0, Vector3D.Distance(p, s.Center) - s.Radius);
@@ -1314,7 +1319,7 @@ namespace Automata.Pathfinding
             var g = e as IMyCubeGrid;
             return !(g != null && !g.IsStatic && (g.Physics == null || g.Physics.LinearVelocity.LengthSquared() > 0.25));   // a ship passing by
         }
-        private static readonly List<IMyCubeGrid> emptyGrids = new List<IMyCubeGrid>();
+        private static readonly List<long> emptyGrids = new List<long>();
 
         // The centre line between 'sa' and 'sb' m along it replaced by 'pts'
         private void Replace(Lane l, double sa, double sb, List<Vector3D> pts)

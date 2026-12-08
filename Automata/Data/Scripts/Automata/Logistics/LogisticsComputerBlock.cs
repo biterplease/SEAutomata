@@ -177,7 +177,7 @@ namespace Automata.Logistics
             if (!ready) return;
             try
             {
-                if (IsServer) { Step(); double tl = Util.PerfStats.Start(); UpdateLcd(); Util.PerfStats.Stop(Util.PerfStats.LcdBuild, tl); }
+                if (IsServer) { Step(); double tl = Core.Util.PerfStats.Start(); UpdateLcd(); Core.Util.PerfStats.Stop(Core.Util.PerfStats.LcdBuild, tl); }
                 else if (quotasDirty) ParseQuotas();   // clients: the info panel
                 block.RefreshCustomInfo();
             }

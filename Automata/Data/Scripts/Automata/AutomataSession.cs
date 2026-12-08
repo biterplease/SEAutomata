@@ -240,7 +240,7 @@ namespace Automata
                 _serverConfig = ServerConfig.Instance;
                 _serverConfig.LoadConfig(ModContext);
                 Log.Verbose("Server config loaded.");
-                Pathfinding.PathfindingManager.Load(_serverConfig.Pathfinding);
+                Pathfinding.Pathfinder.Load(_serverConfig.Pathfinding);
                 MessageQueue.Init(_serverConfig.MessageQueue);
                 messageQueueCleanupIntervalTicks = _serverConfig.MessageQueue.MessageCleanupIntervalTicks();
                 Log.Verbose("Message queue initialized.");
@@ -298,12 +298,12 @@ namespace Automata
                     LoadComponentsAndBlocks();
                 }
                 UpdateBuildAnnounce();                               // debug: which build this is (once, after load)
-                Pathfinding.PathfindingManager.Instance?.Update();   // look-ahead ray budget
+                Pathfinding.Pathfinder.Update();   // look-ahead ray budget
                 Automata.Designator.ScoutPointer.Update();                       // pointers' magazines kept full (no vanilla reload)
                 if (MyAPIGateway.Multiplayer == null || MyAPIGateway.Multiplayer.IsServer) Automata.Designator.ScoutPointer.UpdateServer();
-                if (MyAPIGateway.Multiplayer == null || MyAPIGateway.Multiplayer.IsServer) Util.PerfStats.Update(MyAPIGateway.Session.GameplayFrameCounter);
+                if (MyAPIGateway.Multiplayer == null || MyAPIGateway.Multiplayer.IsServer) Core.Util.PerfStats.Update(MyAPIGateway.Session.GameplayFrameCounter);
 #if PERF
-                if (MyAPIGateway.Multiplayer == null || MyAPIGateway.Multiplayer.IsServer) Pathfinding.RouteStats.Update(MyAPIGateway.Session.GameplayFrameCounter);
+                if (MyAPIGateway.Multiplayer == null || MyAPIGateway.Multiplayer.IsServer) Core.Pathfinding.RouteStats.Update(MyAPIGateway.Session.GameplayFrameCounter);
 #endif
 
                 var currentFrame = MyAPIGateway.Session.GameplayFrameCounter;
@@ -330,7 +330,7 @@ namespace Automata
             {
                 if (MyAPIGateway.Multiplayer == null || MyAPIGateway.Multiplayer.IsServer)
                 {
-                    Pathfinding.PathfindingManager.Instance?.SaveData();
+                    Pathfinding.Pathfinder.SaveData();
                     SaveMessages();
                 }
             }
@@ -386,9 +386,9 @@ namespace Automata
                 Util.NicknameControl.Unregister();
                 if (MyAPIGateway.Utilities != null) MyAPIGateway.Utilities.MessageEntered -= commands.MessageEntered;
                 itemsIndexed = false;   // statics outlive the session (next world in the same game process)
-                Pathfinding.PathfindingManager.Unload();
+                Pathfinding.Pathfinder.Unload();
 #if PERF
-                Pathfinding.RouteStats.Close();
+                Core.Pathfinding.RouteStats.Close();
 #endif
                 Automata.Designator.QuarrySites.Clear();
                 Logistics.LogisticsComputerTerminalControls.Unload();

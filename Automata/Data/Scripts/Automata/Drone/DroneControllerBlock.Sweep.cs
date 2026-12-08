@@ -10,6 +10,10 @@ using Automata.Util;
 using Automata.Util.Logging;
 using Automata.Util.Strings;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     /// <summary>
@@ -122,7 +126,7 @@ namespace Automata.Drone
             if (sweepOrbits != null && sweepPhase == SweepPhase.Flying)
             {
                 sweepOrbits.LastUsed = DateTime.UtcNow.Ticks;   // kept while its drones fly it
-                var sweeps = PathfindingManager.Instance != null ? PathfindingManager.Instance.Sweeps : null;
+                var sweeps = Pathfinding.Pathfinder.Sweeps;
                 if (sweeps != null && !sweepOrbits.Complete) sweeps.Step(sweepOrbits, -1, 0, SWEEP_MAP_MS);
             }
             return sweepPhase == SweepPhase.Approach ? SweepApproach() : SweepFly();
@@ -139,7 +143,7 @@ namespace Automata.Drone
                 if (t.TargetEntityId != 0)
                 {
                     // Asteroid: the order's orbits, shared by its drones (mapped by the first there, or found mapped)
-                    var sweeps = PathfindingManager.Instance != null ? PathfindingManager.Instance.Sweeps : null;
+                    var sweeps = Pathfinding.Pathfinder.Sweeps;
                     sweepOrbits = sweeps != null ? sweeps.Get(t.TargetEntityId, t.Position.ToVector3D(), t.CompletionValue, sec.Y) : null;
                     what = sweepOrbits != null ? string.Format("asteroid {0}, the order's {1} orbit(s) ({2})", sweepOrbits.Name, sweepOrbits.Orbits.Count,
                                                                sweepOrbits.Complete ? "mapped already" : "mapping") : null;
@@ -162,7 +166,7 @@ namespace Automata.Drone
                 if (sweepOrbits != null)
                 {
                     // Its own orbits first (the others' next, with what is left of the budget), then its path from them
-                    var sweeps = PathfindingManager.Instance != null ? PathfindingManager.Instance.Sweeps : null;
+                    var sweeps = Pathfinding.Pathfinder.Sweeps;
                     Vector3I sec = sweepTask.TargetBlock.ToVector3I();
                     if (sweeps != null && !sweeps.Step(sweepOrbits, sec.X, sec.Y, SWEEP_MAP_MS)) return TaskStatus.Running;   // the approach flies on meanwhile
                     sweepMap.BeginOrbits(sweepOrbits, sec.X, sec.Y, sec.Z, SweepHullOffset(), SweepBubble(), HullCentreWorld);
@@ -452,7 +456,7 @@ namespace Automata.Drone
             Vector3D hit;
             IMyEntity e;
             if (pm.EntitiesAhead(ref q, ref att, a, b, out hit, out e)) return true;
-            if (flightState.InGravity) return PathfindingManager.TerrainTooClose(a, b, TerrainNeed(), out hit);
+            if (flightState.InGravity) return Pathfinding.Pathfinder.Manager.TerrainTooClose(a, b, TerrainNeed(), out hit);
             return pm.SegmentBlocked(ref q, ref att, a, b, 0.5, out hit, out e, false);   // asteroid rock (and blocks) between
         }
 

@@ -162,9 +162,9 @@ namespace Automata.Orchestrator
                 block.RefreshCustomInfo();
                 if (MyAPIGateway.Multiplayer.IsServer)
                 {
-                    double tl = Util.PerfStats.Start();
+                    double tl = Core.Util.PerfStats.Start();
                     UpdateLcd();
-                    Util.PerfStats.Stop(Util.PerfStats.LcdBuild, tl);
+                    Core.Util.PerfStats.Stop(Core.Util.PerfStats.LcdBuild, tl);
                 }
             }
         }
@@ -1742,9 +1742,8 @@ namespace Automata.Orchestrator
                     NoteSeen(r.DroneEntityId, AutomataEntityType.DroneControllerBlock, now);
                     droneWatch.Done(r.DroneEntityId);
                     ApplyLaneObstructions(r);
-                    if ((r.JobType == JobType.DesignatorScoutArea || r.JobType == JobType.DesignatorScoutPoint) && Pathfinding.PathfindingManager.Instance != null
-                        && Pathfinding.PathfindingManager.Instance.Lanes != null)
-                        Pathfinding.PathfindingManager.Instance.Lanes.OrderResult(entityId, r.JobId, r.Finds > 0);
+                    if ((r.JobType == JobType.DesignatorScoutArea || r.JobType == JobType.DesignatorScoutPoint) && Pathfinding.Pathfinder.Lanes != null)
+                        Pathfinding.Pathfinder.Lanes.OrderResult(entityId, r.JobId, r.Finds > 0);
                     var key = new KeyValuePair<long, uint>(r.AnnouncerEntityId, r.JobId);
                     ActiveJob active;
                     if (activeJobs.TryGetValue(key, out active)) active.Drones--;

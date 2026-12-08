@@ -25,6 +25,10 @@ using VRage.Game.ObjectBuilders.ComponentSystem;
 using Automata.Util.Strings;
 using BlendTypeEnum = VRageRender.MyBillboard.BlendTypeEnum;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     // No [MyComponentType]: the saved component is keyed "MyGameLogicComponent" and must resolve to the entity's GameLogic
@@ -87,7 +91,7 @@ namespace Automata.Drone
         {
             int n = 0;
             var asleep = settings != null ? settings.SleepingBlockIds : null;
-            for (int i = 0; i < blocks.Count; i++) if (Pathfinding.PathfindingManager.InstrumentOn(blocks[i], asleep)) n++;
+            for (int i = 0; i < blocks.Count; i++) if (Pathfinding.Pathfinder.InstrumentOn(blocks[i], asleep)) n++;
             return n;
         }
         private readonly int[] thrusterBaseline = new int[6];   // functional thrusters per direction, as built / docked
@@ -2498,7 +2502,7 @@ namespace Automata.Drone
                     sb.AppendFormat(", drone {0} {1:F1} m away{2}", Nicknames.Of(other.block), dist, mine.Intersects(ref theirs) ? " TOUCHING" : "");
                 }
             }
-            var pm = Pathfinding.PathfindingManager.Instance;
+            var pm = Core.Pathfinding.PathfindingManager.Instance;
             if (pm != null && localHullBox.Max.X >= localHullBox.Min.X)
             {
                 PathQuery q;
@@ -2509,7 +2513,7 @@ namespace Automata.Drone
                 pm.BeginPlan();
                 bool free = pm.BoxFree(ref q, ref box);
                 if (!free && pm.LastHitBlock != null)
-                    sb.AppendFormat(", hull (+0.3 m) touches {0} on '{1}'", pm.LastHitBlock.BlockDefinition.Id.SubtypeName, pm.LastHitBlock.CubeGrid.DisplayName);
+                    sb.AppendFormat(", hull (+0.3 m) touches {0} on '{1}'", pm.LastHitBlock.Name, pm.LastHitBlock.Grid != null ? pm.LastHitBlock.Grid.Name : "?");
                 else sb.Append(free ? ", hull (+0.3 m) touches nothing" : ", hull (+0.3 m) touches asteroid rock");
             }
             return sb.ToString();

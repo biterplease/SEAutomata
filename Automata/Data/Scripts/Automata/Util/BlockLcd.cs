@@ -12,6 +12,8 @@ using VRage.Utils;
 using VRageMath;
 using Automata.Util.Strings;
 
+using Automata.Core.Util;
+
 namespace Automata.Util
 {
     /// <summary>LCD look of an Automata computer (same defaults as the drone's): colours, font size, header, header page.</summary>

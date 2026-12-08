@@ -189,7 +189,7 @@ namespace Automata.Core.Pathfinding
                             if (g != null && !g.Voxel)
                             {
                                 var slim = world.BlockAt(g, CellOf(g, h.Position + d * 0.02));
-                                blocker = slim != null && slim.Has(SceneBlockFlags.Functional) ? "'" + slim.Name + "'"
+                                blocker = slim != null && slim.Has(SceneBlockFlags.Functional) ? "'" + (slim.DisplayName ?? slim.Name) + "'"
                                         : slim != null ? BlockName(slim) : g.Name;
                             }
                             else blocker = g != null ? g.Name ?? "?" : "?";

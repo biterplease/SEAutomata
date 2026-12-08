@@ -781,7 +781,7 @@ namespace Automata.Drone
             if (Log.DebugEnabled) Log.Debug("{0} @frame {1} by {2}: {3} '{4}' state {5}, mode {6}, AI {7}{8}", tag, now, requester, Entity.DisplayName, ((IMyCubeBlock)Entity).CubeGrid.DisplayName, currentState, settings.OperationMode, settings.IsEnabled ? "on" : "off", string.IsNullOrEmpty(errorReason) ? "" : ", error: " + errorReason);
 
             // Where it is and how it moves
-            double height = Pathfinding.PathfindingManager.HeightAboveTerrain(pos);
+            double height = Pathfinding.Pathfinder.Manager.HeightAboveTerrain(pos);
             if (Log.DebugEnabled) Log.Debug("{0} pos {1} | speed {2:F2} m/s (relative {3:F2}), spin {4:F2} rad/s | gravity {5:F2} m/s2, {6} | terrain {7} | speed cap {8} {9:F1}", tag, ConvertVectorToGPS("drone", pos), flightState.LinearVelocity.Length(), flightState.RelativeVelocity.Length(), flightState.AngularVelocity.Length(), flightState.Gravity.Length(), flightState.InGravity ? "in gravity" : "no gravity", height == double.MaxValue ? "none below" : height.ToString("F1") + " m below the hull", string.IsNullOrEmpty(speedCapName) ? "-" : speedCapName, speedCapValue);
 
             // The workload: job, task, where in it

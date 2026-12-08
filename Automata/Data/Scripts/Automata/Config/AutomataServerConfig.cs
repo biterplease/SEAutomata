@@ -7,6 +7,7 @@ using VRage.Utils;
 using VRageMath;
 
 using Automata.Config;
+using Automata.Core.Config;
 using Automata.Util;
 using Automata.Util.Logging;
 using Automata.Util.Strings;

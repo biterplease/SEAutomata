@@ -47,8 +47,10 @@ namespace Automata.Core.Pathfinding.Scene
         public bool Removed;
         /// <summary>The game adapter's object for this block (null in the simulator).</summary>
         public object Handle;
-        /// <summary>For logs: the block's display or definition name.</summary>
+        /// <summary>For logs: the block's subtype (its type when it has none).</summary>
         public string Name;
+        /// <summary>A functional block's own (terminal) name; null for others.</summary>
+        public string DisplayName;
 
         public bool Has(SceneBlockFlags f) { return (Flags & f) != 0; }
 

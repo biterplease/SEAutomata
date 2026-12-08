@@ -13,6 +13,10 @@ using Automata.Util.Logging;
 using VRage.Utils;
 using Automata.Util.Strings;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     /// <summary>
@@ -706,7 +710,7 @@ namespace Automata.Drone
             if (planet != null)
             {
                 Vector3D p = planet.GetClosestSurfacePointGlobal(ref from);
-                double h = PathfindingManager.HeightAboveTerrain(from);
+                double h = Pathfinding.Pathfinder.Manager.HeightAboveTerrain(from);
                 double d = Vector3D.Distance(from, p);
                 if (h != double.MaxValue && h > 0 && d < PARK_SEARCH_RADIUS)
                 {
@@ -946,7 +950,7 @@ namespace Automata.Drone
                 if (Vector3D.DistanceSquared(parkRejected[i], controller) < 1) return false;
             Vector3D probe = hullCentre + n * 0.5;
             // Under the ground (grid ceilings). Voxel spots: VoxelSpotClear instead (a cave is below the planet's surface)
-            if (!voxel && flightState.InGravity && PathfindingManager.HeightAboveTerrain(probe) < q.LocalHull.HalfExtents.Length() * 0.25) return false;
+            if (!voxel && flightState.InGravity && Pathfinding.Pathfinder.Manager.HeightAboveTerrain(probe) < q.LocalHull.HalfExtents.Length() * 0.25) return false;
             return pm.HullFitsOriented(ref q, probe, ref frame, 0, false);   // blocks only: a spot's rock (its floor, around a pad) is VoxelSpotClear's
         }
 
@@ -955,7 +959,7 @@ namespace Automata.Drone
         {
             if (ps.Approach > 0) return ps.Approach;   // voxel: measured (caves, overhangs)
             if (!flightState.InGravity || Vector3D.Dot(ps.Normal, flightState.GravityUp) > -0.5) return PARK_ABOVE;
-            double h = PathfindingManager.HeightAboveTerrain(ps.Controller);
+            double h = Pathfinding.Pathfinder.Manager.HeightAboveTerrain(ps.Controller);
             return h == double.MaxValue ? PARK_ABOVE : MathHelperD.Clamp(h - DroneRadius() - 1, 2, PARK_ABOVE);
         }
         #endregion

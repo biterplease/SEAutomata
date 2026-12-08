@@ -10,6 +10,10 @@ using Automata.Mining;
 using Automata.Orchestrator;
 using Automata.Util.Logging;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Pathfinding
 {
     /// <summary>

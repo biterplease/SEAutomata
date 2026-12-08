@@ -9,6 +9,10 @@ using Automata.Util;
 using Automata.Util.Logging;
 using Automata.Util.Strings;
 
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
+
 namespace Automata.Drone
 {
     /// <summary>
@@ -85,7 +89,7 @@ namespace Automata.Drone
             if (recoverAttempts >= RECOVER_MAX)
             {
                 routeErrorPending = Loc.F(MyStrings.Drone_NoRouteAfterRepositions, RECOVER_MAX);
-                routeErrorByDrone = IsOtherDrone(pm.LastBlocker);
+                routeErrorByDrone = IsOtherDrone(Pathfinding.Pathfinder.EntityOf(pm.LastBlocker));
                 return false;
             }
             if (recoverAttempts == 0) recoverVisited.Clear();
@@ -122,7 +126,7 @@ namespace Automata.Drone
             }
             recoverCandidates.Clear();
             routeErrorPending = Loc.F(MyStrings.Drone_NoRouteAfterRepositions, recoverAttempts);   // nowhere left to go
-            routeErrorByDrone = IsOtherDrone(pm.LastBlocker);
+            routeErrorByDrone = IsOtherDrone(Pathfinding.Pathfinder.EntityOf(pm.LastBlocker));
             return false;
         }
 

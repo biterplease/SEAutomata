@@ -1463,7 +1463,7 @@ namespace Automata.Drone
             // Weld sites (any kind): the drone's real shape / the neighbours' real shapes where the boxes are in the way
             siteWeld = tool.Type == Orchestrator.TaskType.WeldBlock;
             siteByShape = 0;
-            var spm = Pathfinding.PathfindingManager.Instance;
+            var spm = Core.Pathfinding.PathfindingManager.Instance;
             if (spm != null)
             {
                 spm.RealShapeRayBudget = REAL_SHAPE_RAYS_PER_DISPATCH;
@@ -1852,8 +1852,8 @@ namespace Automata.Drone
                     // over its soil: the cell box had it blocked at once and the drone stayed there). Every tool, with its
                     // room (WorkBerth; harvesters only, before 2026-11-18)
                     MatrixD att = flightState.WorldMatrix;
-                    Pathfinding.PathfindingManager rpm;
-                    Pathfinding.PathQuery rq;
+                    Core.Pathfinding.PathfindingManager rpm;
+                    Core.Pathfinding.PathQuery rq;
                     string rBlocker;
                     double rRun;
                     if (RealShapeQuery(out rpm, out rq))
@@ -1911,7 +1911,7 @@ namespace Automata.Drone
         private const double MANOEUVRE_MARGIN = 2.5;
 
         // m: room a work site needs in front of the face for the drone to turn in place (hull radius + margin)
-        private double TurnRoomOut { get { return Math.Min(ManoeuvreDistance(), HullRadius + Pathfinding.Clearances.WORK); } }
+        private double TurnRoomOut { get { return Math.Min(ManoeuvreDistance(), HullRadius + Core.Pathfinding.Clearances.WORK); } }
 
         /// <summary>
         /// Orders the flight to 'target' (the point 'referenceOffset' is placed on), in along approach -> target with
@@ -1926,7 +1926,7 @@ namespace Automata.Drone
         {
             // 'async': the task runner can wait for a route search on a worker thread (RunTasks, ServicePendingRoute): a
             // route that needs one is planned when its answer is in, the drone holding meanwhile (DeferFlyRoute)
-            var pm = Pathfinding.PathfindingManager.Instance;
+            var pm = Core.Pathfinding.PathfindingManager.Instance;
             bool was = asyncPlanOk;
             async = async && pm != null && pm.Searches != null;
             asyncPlanOk = async;
@@ -2001,7 +2001,7 @@ namespace Automata.Drone
             if (BuildHullLegs(anchor, ref am, routePoints, backOutLegs, hullAtApproach, frame.Forward, frame.Up, constructionLegs) == null)
                 return Orchestrator.TaskFailure.TargetNotFound;
             routePoints.Clear();
-            FlightOrder order = QueueGoTo(target, Pathfinding.WaypointBehavior.FullStop, 0);
+            FlightOrder order = QueueGoTo(target, Core.Pathfinding.WaypointBehavior.FullStop, 0);
             order.UseApproachLine = true;
             // After the turn the reference point is on (or within the loose hand-over of) the approach point: straight
             // into the final approach, the strict line control (cross-track gain + integral) pulls it onto the line and
@@ -2191,7 +2191,7 @@ namespace Automata.Drone
             // Closest the sphere may come to the face: the hull's front WORK_STANDOFF off it
             Vector3D fromTool = Vector3D.TransformNormal(HullCentreLocal - mount.LocalPoint, frame);
             Vector3D half = localHullBox.Max.X >= localHullBox.Min.X ? localHullBox.HalfExtents : new Vector3D(1);
-            double halfAlongW = Pathfinding.PathfindingManager.HalfSizeAlong(ref frame, ref half, fn);
+            double halfAlongW = Core.Pathfinding.PathfindingManager.HalfSizeAlong(ref frame, ref half, fn);
             double minOut = WORK_STANDOFF - Vector3D.Dot(fromTool, fn) + halfAlongW;
             double defaultOut = Vector3D.Dot(defaultCentre - fp, fn);
             // Candidates, fewest touched first, then the smallest move
