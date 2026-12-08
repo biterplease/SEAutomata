@@ -44,7 +44,7 @@ namespace Automata.Benchmarks
             }
             string root = RepoRoot();
             file = file ?? Path.Combine(root ?? ".", "benchmark.md");
-            try { AppDomain.MonitoringIsEnabled = true; allocs = true; }
+            try { AppDomain.MonitoringIsEnabled = true; allocs = true; PlanRun.AllocatedBytes = () => AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize; }
             catch (NotImplementedException) { allocs = false; }   // (Mono)
             Automata.Core.Util.Logging.Log.Sink = null;
 
@@ -84,9 +84,8 @@ namespace Automata.Benchmarks
             {
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
-                long b0 = allocs ? AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize : 0;
                 run = PlanRun.Plan(s);
-                if (allocs) bytes += AppDomain.CurrentDomain.MonitoringTotalAllocatedMemorySize - b0;
+                bytes += run.Allocated;
                 main[i] = run.Ms;
                 search[i] = run.SearchMs;
                 total[i] = run.Ms + run.SearchMs;
@@ -123,7 +122,7 @@ namespace Automata.Benchmarks
                 + "exit code 1 when a scenario got more than 10% (and 0.05 ms) slower, or its answer changed; changed work counts are shown).\n\n"
                 + "Scenarios: `tests/Automata.Simulation/Scenarios.cs`, each planned on a fresh planner and scene (nothing cached), "
                 + "queued searches run inline and timed as `search ms`. Times are medians over the runs; `total` = main thread + search. "
-                + "Compare runs from the same machine only.\n\n"
+                + "`alloc KB`: allocated while planning (the scene build excluded). Compare runs from the same machine only.\n\n"
                 + "In-game numbers (PERF build): the RouteStats CSVs in `%APPDATA%\\SpaceEngineers\\Storage\\Automata_Automata`.\n";
         }
 
@@ -137,7 +136,7 @@ namespace Automata.Benchmarks
             if (root != null && !string.IsNullOrEmpty(Git(root, "status --porcelain -- src"))) sb.Append(" (uncommitted changes)");
             if (label.Length > 0) sb.Append(" - ").Append(label);
             sb.Append('\n').Append('\n');
-            sb.Append(string.Format(Inv, "{0} runs per scenario, {1}, {2} logical CPUs.\n\n", runs, Environment.OSVersion, Environment.ProcessorCount));
+            sb.Append(string.Format(Inv, "{0} runs per scenario, {1}, {2} logical CPUs.\n\n", runs, System.Runtime.InteropServices.RuntimeInformation.OSDescription.Trim(), Environment.ProcessorCount));
             sb.Append(TABLE_HEAD).Append('\n');
             sb.Append("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|").Append('\n');
             foreach (var r in rows)

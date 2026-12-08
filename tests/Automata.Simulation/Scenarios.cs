@@ -136,6 +136,10 @@ namespace Automata.Simulation
         public double SearchMs;
         /// <summary>PlanRoute calls until an answer (more than 1: it waited for a queued search), and the stage that answered.</summary>
         public int Calls;
+        /// <summary>Bytes allocated while planning (scene building excluded), when <see cref="AllocatedBytes"/> is set.</summary>
+        public long Allocated;
+        /// <summary>The process's allocated-bytes counter (the benchmark sets it; null: not counted).</summary>
+        public static Func<long> AllocatedBytes;
 
         /// <summary>
         /// Plans the scenario with a fresh planner over a fresh scene (nothing cached from an earlier run), as a drone
@@ -148,6 +152,7 @@ namespace Automata.Simulation
             var world = new SimulatedWorld(run.Scene) { Frame = 1000, CanRunParallel = queuedSearches };
             var pm = new PathfindingManager(config, run.Scene, world);
             PathfindingManager.Instance = pm;
+            long alloc0 = AllocatedBytes != null ? AllocatedBytes() : 0;
             try
             {
                 if (queuedSearches) pm.Searches = new PathSearchQueue(pm, config);
@@ -181,6 +186,7 @@ namespace Automata.Simulation
                 }
                 run.Ms = total;
                 run.SearchMs = world.ParallelMs;
+                if (AllocatedBytes != null) run.Allocated = AllocatedBytes() - alloc0;
             }
             finally
             {
