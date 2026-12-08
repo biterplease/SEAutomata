@@ -29,6 +29,26 @@ namespace Automata.Pathfinding.Scene
         public BoundingBoxD Box;
         /// <summary>For logs: the grid's or asteroid's name.</summary>
         public string Name;
+        /// <summary>Grid: its first and last cell (grid coordinates), as the game's grid Min / Max.</summary>
+        public Vector3I Min, Max;
+        /// <summary>Closed or being closed: drop it, its trees may be gone.</summary>
+        public volatile bool Closed;
+        /// <summary>Grid: has physics (a projection or ghost has none and is no obstacle).</summary>
+        public bool HasPhysics = true;
+        /// <summary>Snapshot entries: the live entry this one was copied from.</summary>
+        public SceneEntry Source;
+        /// <summary>Snapshot entries copy the live entry's matrices; the live scene reads them once per frame.</summary>
+        public int MatrixFrame = int.MinValue;
+        /// <summary>Asteroid: its storage name, for logs and the sweep cache.</summary>
+        public string StorageName;
+
+        /// <summary>A copy for a search on another thread: same trees and storage, matrices and box as they are now.</summary>
+        public SceneEntry Snapshot()
+        {
+            var c = (SceneEntry)MemberwiseClone();
+            c.Source = this;
+            return c;
+        }
 
         public override string ToString() { return Name ?? (Voxel ? "asteroid " : "grid ") + EntityId; }
     }
@@ -45,5 +65,25 @@ namespace Automata.Pathfinding.Scene
         void Overlapping(ref BoundingBoxD box, List<SceneEntry> result, int now);
         /// <summary>The grid's block tree (built if needed); null for asteroids.</summary>
         MyDynamicAABBTreeD BlocksOf(SceneEntry e);
+    }
+
+    /// <summary>
+    /// The scene on the main thread (the mod's LocalScene over the game; the simulator's own): what the planner reads
+    /// besides queries - building block trees in steps, what changed, counters for the logs.
+    /// </summary>
+    public interface ILiveScene : ISceneView
+    {
+        /// <summary>Builds part of the grid's block tree within the budget; true once built.</summary>
+        bool BuildStep(SceneEntry e, double budgetMs, System.Diagnostics.Stopwatch clock);
+        /// <summary>Counts what can open a way (blocks removed, grids split, obstacles closed).</summary>
+        int RemovalVersion { get; }
+        /// <summary>Drops stale entries (called every tick).</summary>
+        void Update(int now);
+        void Clear();
+        /// <summary>For the logs: area lookups, trees built, blocks indexed, ms building.</summary>
+        int Lookups { get; }
+        int TreesBuilt { get; }
+        int BlocksIndexed { get; }
+        double BuildMs { get; }
     }
 }

@@ -26,10 +26,13 @@ namespace Automata.Pathfinding.World
         /// <summary>The planet whose gravity or terrain is closest to <paramref name="p"/>, null in space.</summary>
         IPlanet ClosestPlanet(Vector3D p);
 
-        /// <summary>The block of grid <paramref name="gridId"/> whose cells hold world point <paramref name="p"/> (null: none, or not a grid).</summary>
-        SceneBlock BlockAt(long gridId, Vector3D p);
+        /// <summary>The grid's block at <paramref name="cell"/> (null: none).</summary>
+        SceneBlock BlockAt(SceneEntry grid, Vector3I cell);
 
-        /// <summary>Whether entity <paramref name="entityId"/> still exists (not closed).</summary>
-        bool Exists(long entityId);
+        /// <summary>
+        /// The scene entry of a grid or asteroid by entity id (added to the scene if it wasn't), null when it doesn't
+        /// exist or isn't an obstacle kind (planet, character, ...).
+        /// </summary>
+        SceneEntry EntryOf(long entityId);
     }
 }
