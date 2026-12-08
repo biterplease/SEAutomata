@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The simulator: builds scenes (grids, blocks, asteroids) as core data objects, for tests and benchmarks.
+    Not shipped with the mod, so it may use newer C#; it references only the core.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>Automata.Simulation</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Automata\Automata.Core.csproj" />
+  </ItemGroup>
+
+</Project>

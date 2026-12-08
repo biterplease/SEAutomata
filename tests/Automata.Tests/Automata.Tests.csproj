@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Automata\Automata.Core.csproj" />
+    <ProjectReference Include="..\Automata.Simulation\Automata.Simulation.csproj" />
   </ItemGroup>
 
 </Project>

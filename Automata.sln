@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Automata.Core", "src\Automa
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Automata.Tests", "tests\Automata.Tests\Automata.Tests.csproj", "{3EC0A504-F805-45F4-BD76-8E1F036284C0}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Automata.Simulation", "tests\Automata.Simulation\Automata.Simulation.csproj", "{40D15CF1-9297-44E1-885D-7538383EF957}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -35,6 +37,10 @@ Global
 		{3EC0A504-F805-45F4-BD76-8E1F036284C0}.Debug|x64.Build.0 = Debug|Any CPU
 		{3EC0A504-F805-45F4-BD76-8E1F036284C0}.Release|x64.ActiveCfg = Release|Any CPU
 		{3EC0A504-F805-45F4-BD76-8E1F036284C0}.Release|x64.Build.0 = Release|Any CPU
+		{40D15CF1-9297-44E1-885D-7538383EF957}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{40D15CF1-9297-44E1-885D-7538383EF957}.Debug|x64.Build.0 = Debug|Any CPU
+		{40D15CF1-9297-44E1-885D-7538383EF957}.Release|x64.ActiveCfg = Release|Any CPU
+		{40D15CF1-9297-44E1-885D-7538383EF957}.Release|x64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
