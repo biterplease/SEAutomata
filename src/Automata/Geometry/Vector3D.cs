@@ -116,6 +116,19 @@ namespace Automata.Geometry
             r = new Vector3D(x, y, z);
         }
 
+        /// <summary>Rotates <paramref name="v"/> by <paramref name="q"/> (unit quaternion).</summary>
+        public static Vector3D Transform(Vector3D v, Quaternion q)
+        {
+            double x2 = q.X + (double)q.X, y2 = q.Y + (double)q.Y, z2 = q.Z + (double)q.Z;
+            double wx = q.W * x2, wy = q.W * y2, wz = q.W * z2;
+            double xx = q.X * x2, xy = q.X * y2, xz = q.X * z2;
+            double yy = q.Y * y2, yz = q.Y * z2, zz = q.Z * z2;
+            return new Vector3D(
+                v.X * (1 - yy - zz) + v.Y * (xy - wz) + v.Z * (xz + wy),
+                v.X * (xy + wz) + v.Y * (1 - xx - zz) + v.Z * (yz - wx),
+                v.X * (xz - wy) + v.Y * (yz + wx) + v.Z * (1 - xx - yy));
+        }
+
         /// <summary>Direction transform (rotation and scale only, no translation).</summary>
         public static Vector3D TransformNormal(Vector3D v, MatrixD m)
         {

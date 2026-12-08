@@ -20,6 +20,13 @@ namespace Automata.Geometry
             return new Quaternion((float)q.X, (float)q.Y, (float)q.Z, (float)q.W);
         }
 
+        /// <summary>The inverse rotation (conjugate over squared length).</summary>
+        public static Quaternion Inverse(Quaternion q)
+        {
+            float inv = 1f / (q.X * q.X + q.Y * q.Y + q.Z * q.Z + q.W * q.W);
+            return new Quaternion(-q.X * inv, -q.Y * inv, -q.Z * inv, q.W * inv);
+        }
+
         public static Quaternion Slerp(Quaternion a, Quaternion b, float amount)
         {
             QuaternionD q = QuaternionD.Slerp(new QuaternionD(a.X, a.Y, a.Z, a.W), new QuaternionD(b.X, b.Y, b.Z, b.W), amount);

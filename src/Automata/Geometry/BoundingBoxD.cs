@@ -61,6 +61,15 @@ namespace Automata.Geometry
             return this;
         }
 
+        /// <summary>A copy grown by <paramref name="size"/> on every side (this box is unchanged).</summary>
+        public BoundingBoxD GetInflated(double size)
+        {
+            Vector3D d = new Vector3D(size);
+            return new BoundingBoxD(Min - d, Max + d);
+        }
+
+        public BoundingBoxD GetInflated(Vector3D size) { return new BoundingBoxD(Min - size, Max + size); }
+
         public BoundingBoxD Translate(Vector3D offset)
         {
             Min += offset;
@@ -84,7 +93,9 @@ namespace Automata.Geometry
                 && Max.Z >= box.Min.Z && Min.Z <= box.Max.Z;
         }
 
-        public bool Intersects(BoundingSphereD sphere)
+        public bool Intersects(BoundingSphereD sphere) { return Intersects(ref sphere); }
+
+        public bool Intersects(ref BoundingSphereD sphere)
         {
             Vector3D c = Vector3D.Clamp(sphere.Center, Min, Max);
             return Vector3D.DistanceSquared(sphere.Center, c) <= sphere.Radius * sphere.Radius;
