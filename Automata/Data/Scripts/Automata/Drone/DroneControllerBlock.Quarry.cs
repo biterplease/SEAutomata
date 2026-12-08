@@ -630,7 +630,7 @@ namespace Automata.Drone
         private readonly List<long> pathOwnGridIds = new List<long>();
         private List<long> PathOwnGrids()
         {
-            if (!(quarryPlanned || quarryActive)) return droneGrids;
+            if (!(quarryPlanned || quarryActive)) return Pathfinding.Pathfinder.Ids(droneGrids, pathOwnGridIds);
             pathOwnGrids.Clear();
             pathOwnGrids.AddRange(droneGrids);
             for (int i = 0; i < allDrones.Count; i++) if (QuarryLaneMate(allDrones[i])) pathOwnGrids.AddRange(allDrones[i].droneGrids);

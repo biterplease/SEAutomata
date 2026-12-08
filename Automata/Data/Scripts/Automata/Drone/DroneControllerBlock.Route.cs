@@ -522,7 +522,7 @@ namespace Automata.Drone
             if (laneHopOk) laneHopPending = false;
             if (routeScratch.Count == 0 && pm != null && localHullBox.Max.X >= localHullBox.Min.X)
             {
-                var join = pm.LaneRoute(jobOrchestratorId, Entity.EntityId, start, goal, localHullBox.HalfExtents, routeScratch, laneHopOk, out lane);
+                var join = Pathfinding.Pathfinder.LaneRoute(jobOrchestratorId, Entity.EntityId, start, goal, localHullBox.HalfExtents, routeScratch, laneHopOk, out lane);
                 if (join == FlightLanes.Join.Wait)
                 {
                     if (asyncPlanOk) throw PlanPendingException.Instance;

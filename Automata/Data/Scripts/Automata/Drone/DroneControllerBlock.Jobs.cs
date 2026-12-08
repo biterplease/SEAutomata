@@ -1933,7 +1933,7 @@ namespace Automata.Drone
             bool pending = false;
             bool contactSet = contactBackOutSet;   // (consumed on the way: put back when the plan is made again later)
             try { return FlyRouteCore(anchor, ref am, target, approach, hull, referenceOffset, ref frame, checkApproachLine); }
-            catch (Pathfinding.PlanPendingException)
+            catch (Core.Pathfinding.PlanPendingException)
             {
                 pending = true;
                 if (contactSet) { contactBackOutSet = true; contactBackOutFrame = MyAPIGateway.Session.GameplayFrameCounter; }

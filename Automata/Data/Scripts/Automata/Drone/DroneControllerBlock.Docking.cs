@@ -479,7 +479,7 @@ namespace Automata.Drone
             bool pending = false;
             bool contactSet = contactBackOutSet;   // (consumed on the way: put back when the plan is made again later)
             try { return StartDockingCore(target, mi, dockOffset, dockForward, dockUp); }
-            catch (Pathfinding.PlanPendingException)
+            catch (Core.Pathfinding.PlanPendingException)
             {
                 if (!async || dockPrepCurrent == null) throw;
                 pending = true;
