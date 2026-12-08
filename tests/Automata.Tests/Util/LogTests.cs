@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using Automata.Config;
-using Automata.Util.Logging;
+using Automata.Core.Config;
+using Automata.Core.Util.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Automata.Tests.Util

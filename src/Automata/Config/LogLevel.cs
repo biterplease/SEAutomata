@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Config
+namespace Automata.Core.Config
 {
     /// <summary>Log levels (flags: the server's LogLevel is a set, e.g. Error|Warning).</summary>
     [Flags]

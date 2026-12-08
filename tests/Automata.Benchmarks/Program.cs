@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using Automata.Pathfinding;
+using Automata.Core.Pathfinding;
 using Automata.Simulation;
 
 namespace Automata.Benchmarks
@@ -46,7 +46,7 @@ namespace Automata.Benchmarks
             file = file ?? Path.Combine(root ?? ".", "benchmark.md");
             try { AppDomain.MonitoringIsEnabled = true; allocs = true; }
             catch (NotImplementedException) { allocs = false; }   // (Mono)
-            Automata.Util.Logging.Log.Sink = null;
+            Automata.Core.Util.Logging.Log.Sink = null;
 
             var rows = new List<Row>();
             foreach (var s in Scenarios.All())

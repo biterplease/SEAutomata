@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>Double precision 2D vector (mirrors the members of VRageMath.Vector2D the mod uses).</summary>
     public struct Vector2D

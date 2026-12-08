@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>
     /// Base class for nodes that can be used in FastPriorityQueue.

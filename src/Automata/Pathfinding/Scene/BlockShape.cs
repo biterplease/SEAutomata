@@ -1,4 +1,4 @@
-namespace Automata.Pathfinding.Scene
+namespace Automata.Core.Pathfinding.Scene
 {
     /// <summary>
     /// A block's real shape in one of its cells (grid axes): empty, the whole cell, or N x N x N voxels (bit

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Automata.Collections;
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
+using Automata.Core.Collections;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
 
 namespace Automata.Simulation
 {

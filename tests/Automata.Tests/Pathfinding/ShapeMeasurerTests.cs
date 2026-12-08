@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Automata.Geometry;
-using Automata.Pathfinding;
-using Automata.Pathfinding.Scene;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.Scene;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Automata.Tests.Pathfinding

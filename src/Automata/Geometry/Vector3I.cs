@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>Integer 3D vector (grid cells), mirrors the members of VRageMath.Vector3I the mod uses.</summary>
     public struct Vector3I : IEquatable<Vector3I>

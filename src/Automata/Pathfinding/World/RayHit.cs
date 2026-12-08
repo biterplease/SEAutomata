@@ -1,6 +1,6 @@
-using Automata.Geometry;
+using Automata.Core.Geometry;
 
-namespace Automata.Pathfinding.World
+namespace Automata.Core.Pathfinding.World
 {
     /// <summary>What a physics ray hit (the kind decides whether it is an obstacle).</summary>
     public enum HitKind : byte

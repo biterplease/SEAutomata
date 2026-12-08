@@ -1,4 +1,4 @@
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>Sphere, mirrors the members of VRageMath.BoundingSphereD the mod uses.</summary>
     public struct BoundingSphereD

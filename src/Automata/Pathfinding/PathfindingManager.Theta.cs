@@ -1,14 +1,14 @@
 using System;
-using Automata.Collections;
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
-using Automata.Pathfinding.World;
+using Automata.Core.Collections;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
 using System.Collections.Generic;
 
 
-using Automata.Util.Logging;
+using Automata.Core.Util.Logging;
 
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>
     /// Stage 3 of the planner's chain (TODO/20, section 4): Lazy Theta* over a grid of hull-sized cells, built on

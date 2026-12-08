@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using Automata.Geometry;
-using Automata.Pathfinding;
-using Automata.Pathfinding.World;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding;
+using Automata.Core.Pathfinding.World;
 using Automata.Simulation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 

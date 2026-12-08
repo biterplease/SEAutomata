@@ -1,6 +1,6 @@
-using Automata.Geometry;
+using Automata.Core.Geometry;
 
-namespace Automata.Pathfinding.World
+namespace Automata.Core.Pathfinding.World
 {
     /// <summary>A planet as the terrain checks and the lanes read it.</summary>
     public interface IPlanet

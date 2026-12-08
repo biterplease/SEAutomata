@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Automata.Geometry;
-using Automata.Threading;
+using Automata.Core.Geometry;
+using Automata.Core.Threading;
 
-namespace Automata.Collections
+namespace Automata.Core.Collections
 {
     /// <summary>
     /// Dynamic AABB tree (Box2D-style, AVL rotations), mirrors the members of VRage's MyDynamicAABBTreeD the mod uses.

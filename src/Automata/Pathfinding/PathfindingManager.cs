@@ -1,16 +1,16 @@
 using System;
-using Automata.Collections;
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
-using Automata.Pathfinding.World;
+using Automata.Core.Collections;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
 using System.Collections.Generic;
 
 
-using Automata.Config;
-using Automata.Util.Logging;
-using Automata.Util;
+using Automata.Core.Config;
+using Automata.Core.Util.Logging;
+using Automata.Core.Util;
 
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>What a drone tells the pathfinder about itself for one query. Built by the drone, no copies kept.</summary>
     public struct PathQuery

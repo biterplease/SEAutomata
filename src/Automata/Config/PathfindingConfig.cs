@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Config
+namespace Automata.Core.Config
 {
     public interface IPathfindingConfig
     {

@@ -1,12 +1,12 @@
 using System;
-using Automata.Collections;
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
-using Automata.Pathfinding.World;
+using Automata.Core.Collections;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
 using System.Collections.Generic;
 
 
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>
     /// Spots to reposition to when no route was found: escape spots a few metres round a boxed-in drone (a route is then

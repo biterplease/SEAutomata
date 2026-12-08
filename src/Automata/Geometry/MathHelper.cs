@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>Mirrors the members of VRageMath.MathHelper the mod uses (float).</summary>
     public static class MathHelper

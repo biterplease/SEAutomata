@@ -1,7 +1,7 @@
 using System;
-using Automata.Config;
+using Automata.Core.Config;
 
-namespace Automata.Util.Logging
+namespace Automata.Core.Util.Logging
 {
     /// <summary>Where log lines go: the mod writes them to its log file; tests collect them.</summary>
     public interface ILogSink

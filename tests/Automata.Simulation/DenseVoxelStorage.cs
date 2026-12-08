@@ -1,6 +1,6 @@
 using System;
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
 
 namespace Automata.Simulation
 {

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Automata.Collections;
-using Automata.Geometry;
+using Automata.Core.Collections;
+using Automata.Core.Geometry;
 
-namespace Automata.Pathfinding.Scene
+namespace Automata.Core.Pathfinding.Scene
 {
     /// <summary>
     /// One obstacle the pathfinder knows: a grid (its blocks in a tree, grid coordinates) or an asteroid (its voxel

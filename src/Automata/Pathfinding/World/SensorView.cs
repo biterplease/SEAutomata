@@ -1,6 +1,6 @@
-using Automata.Geometry;
+using Automata.Core.Geometry;
 
-namespace Automata.Pathfinding.World
+namespace Automata.Core.Pathfinding.World
 {
     /// <summary>
     /// A drone's camera or sensor as the planner reads it, captured when the query is made: where it is, which way it

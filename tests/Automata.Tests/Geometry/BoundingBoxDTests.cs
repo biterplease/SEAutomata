@@ -1,5 +1,5 @@
 using System;
-using Automata.Geometry;
+using Automata.Core.Geometry;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Automata.Tests.Geometry

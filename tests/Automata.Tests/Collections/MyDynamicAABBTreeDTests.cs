@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using Automata.Collections;
-using Automata.Geometry;
+using Automata.Core.Collections;
+using Automata.Core.Geometry;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Automata.Tests.Collections

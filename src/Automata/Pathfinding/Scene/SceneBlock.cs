@@ -1,7 +1,7 @@
 using System;
-using Automata.Geometry;
+using Automata.Core.Geometry;
 
-namespace Automata.Pathfinding.Scene
+namespace Automata.Core.Pathfinding.Scene
 {
     /// <summary>What the pathfinder may need to know about a block, as flags (cheap checks with &amp;).</summary>
     [Flags]

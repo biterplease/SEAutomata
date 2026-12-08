@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>
     /// Double precision 3D vector, mirrors the members of VRageMath.Vector3D the mod uses so moved code only changes its

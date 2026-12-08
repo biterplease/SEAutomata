@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
 
-namespace Automata.Pathfinding.World
+namespace Automata.Core.Pathfinding.World
 {
     /// <summary>
     /// Everything the pathfinder asks the game besides the scene: physics rays, gravity, planets, the frame counter,

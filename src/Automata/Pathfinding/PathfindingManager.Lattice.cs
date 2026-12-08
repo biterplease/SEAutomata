@@ -1,14 +1,14 @@
 using System;
-using Automata.Collections;
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
-using Automata.Pathfinding.World;
+using Automata.Core.Collections;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
 using System.Collections.Generic;
 
 
-using Automata.Util.Logging;
+using Automata.Core.Util.Logging;
 
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>
     /// The block lattice stage (2026-11-13, TODO/27): indoors - tunnels, mazes, bays built on a static grid - the

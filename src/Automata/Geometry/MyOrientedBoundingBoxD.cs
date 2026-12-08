@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>
     /// Oriented box, mirrors the members of VRage's MyOrientedBoundingBoxD the mod uses: centre, half extents and a

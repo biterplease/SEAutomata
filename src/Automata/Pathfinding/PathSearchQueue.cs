@@ -1,17 +1,17 @@
 using System;
-using Automata.Collections;
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
-using Automata.Pathfinding.World;
+using Automata.Core.Collections;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
 using System.Collections.Generic;
 
 
 
-using Automata.Config;
-using Automata.Util;
-using Automata.Util.Logging;
+using Automata.Core.Config;
+using Automata.Core.Util;
+using Automata.Core.Util.Logging;
 
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>An open door the worker's final check met on stretch 'Seg' of its answer (rays are the main thread's).</summary>
     public struct SearchDoor

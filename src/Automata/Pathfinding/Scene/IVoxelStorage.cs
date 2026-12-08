@@ -1,6 +1,6 @@
-using Automata.Geometry;
+using Automata.Core.Geometry;
 
-namespace Automata.Pathfinding.Scene
+namespace Automata.Core.Pathfinding.Scene
 {
     /// <summary>
     /// An asteroid's voxels as the pathfinder reads them: content 0..255 per voxel (more than 127: rock), 1 m voxels at

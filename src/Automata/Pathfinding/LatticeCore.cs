@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
 
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>
     /// Measures a block's real shape in one cell with rays ('cast': grid coordinates in, where the ray meets the grid's

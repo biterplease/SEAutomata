@@ -1,13 +1,13 @@
 using System;
-using Automata.Collections;
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
-using Automata.Pathfinding.World;
+using Automata.Core.Collections;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
 
 
-using Automata.Util.Logging;
+using Automata.Core.Util.Logging;
 
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>
     /// The hull's profiles in a tight spot (2026-11-14). A tight spot is where the hull's box doesn't fit by the cheap,

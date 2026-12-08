@@ -1,6 +1,6 @@
 using System.Threading;
 
-namespace Automata.Threading
+namespace Automata.Core.Threading
 {
     /// <summary>
     /// Many readers or one writer, built on Monitor only (the mod whitelist has no ReaderWriterLockSlim). Writers are

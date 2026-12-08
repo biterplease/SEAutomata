@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>
     /// Single precision quaternion, mirrors VRageMath.Quaternion: the game's oriented boxes store their orientation

@@ -3,10 +3,10 @@ using System;
 using System.Text;
 
 
-using Automata.Config;
-using Automata.Util.Logging;
+using Automata.Core.Config;
+using Automata.Core.Util.Logging;
 
-namespace Automata.Util
+namespace Automata.Core.Util
 {
     /// <summary>
     /// Debug-only timers around the costly parts (LCD drawing, construction scans). Nothing is measured unless the

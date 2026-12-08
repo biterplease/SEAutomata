@@ -1,7 +1,7 @@
 using System;
 using System.Text;
 
-namespace Automata.Util
+namespace Automata.Core.Util
 {
     /// <summary>
     /// Player-facing text from the core. The core can't use the game's MyStringId, so it names strings by their resx

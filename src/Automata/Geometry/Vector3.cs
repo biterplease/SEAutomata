@@ -1,4 +1,4 @@
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>Single precision 3D vector (stored attitudes); conversions to and from <see cref="Vector3D"/>.</summary>
     public struct Vector3

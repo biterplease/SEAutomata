@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Reflection;
-using Automata.Util;
+using Automata.Core.Util;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Automata.Tests.Util

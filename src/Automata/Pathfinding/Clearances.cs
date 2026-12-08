@@ -1,4 +1,4 @@
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>
     /// The room drones keep round their hulls below the route clearance - one set for every drone and behaviour

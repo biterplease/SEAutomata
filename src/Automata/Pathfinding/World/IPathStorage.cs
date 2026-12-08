@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace Automata.Pathfinding.World
+namespace Automata.Core.Pathfinding.World
 {
     /// <summary>
     /// The game's mod storage (MyAPIGateway.Utilities in the mod, memory streams in tests). Readers and writers are the

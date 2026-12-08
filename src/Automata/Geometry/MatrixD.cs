@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>
     /// Double precision 4x4 matrix, mirrors VRageMath.MatrixD: row-major, row vectors (v * M), rows are Right, Up,

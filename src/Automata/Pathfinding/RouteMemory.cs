@@ -1,15 +1,15 @@
 using System;
-using Automata.Collections;
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
-using Automata.Pathfinding.World;
+using Automata.Core.Collections;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
 using System.Collections.Generic;
 using System.IO;
 
 
-using Automata.Util.Logging;
+using Automata.Core.Util.Logging;
 
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>
     /// Shared pathfinding memory (TODO/20, section 3): the places drones have flown, as a graph of points and the links

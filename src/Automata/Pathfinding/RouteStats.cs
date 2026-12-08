@@ -1,9 +1,9 @@
 #if PERF
 using System;
-using Automata.Collections;
-using Automata.Geometry;
-using Automata.Pathfinding.Scene;
-using Automata.Pathfinding.World;
+using Automata.Core.Collections;
+using Automata.Core.Geometry;
+using Automata.Core.Pathfinding.Scene;
+using Automata.Core.Pathfinding.World;
 using System.Collections.Generic;
 
 using System.Globalization;
@@ -11,9 +11,9 @@ using System.IO;
 using System.Text;
 
 
-using Automata.Util.Logging;
+using Automata.Core.Util.Logging;
 
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>
     /// Route planning measurements for TODO/27 (real-shape navigation): the same scene before / after, compared.

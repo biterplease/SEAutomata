@@ -1,4 +1,4 @@
-namespace Automata.Pathfinding
+namespace Automata.Core.Pathfinding
 {
     /// <summary>What a leg does at its waypoint when the next leg is known (FlightOrder.Behavior).</summary>
     public enum WaypointBehavior : byte

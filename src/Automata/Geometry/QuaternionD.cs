@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>Double precision quaternion, mirrors VRageMath.QuaternionD (XNA formulas).</summary>
     public struct QuaternionD

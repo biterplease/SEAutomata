@@ -9,7 +9,7 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <LangVersion>6</LangVersion>
-    <RootNamespace>Automata</RootNamespace>
+    <RootNamespace>Automata.Core</RootNamespace>
     <AssemblyName>Automata.Core</AssemblyName>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <Nullable>disable</Nullable>

@@ -1,4 +1,4 @@
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>The six grid directions, mirrors VRageMath.Base6Directions (same order and values).</summary>
     public static class Base6Directions

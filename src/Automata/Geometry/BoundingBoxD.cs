@@ -1,6 +1,6 @@
 using System;
 
-namespace Automata.Geometry
+namespace Automata.Core.Geometry
 {
     /// <summary>Axis-aligned box, mirrors the members of VRageMath.BoundingBoxD the mod uses.</summary>
     public struct BoundingBoxD : IEquatable<BoundingBoxD>
