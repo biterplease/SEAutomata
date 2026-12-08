@@ -10,7 +10,7 @@ namespace Automata.Tests.Core
     /// The core is compiled by the game's script compiler (C# 6, ModAPI whitelist) once it is linked into the mod, so
     /// it must not use what the whitelist forbids. A text scan, like SERF's WhitelistTests; the build of the mod with
     /// Mal.Mdk2.ModAnalyzers is the real check. Unlike SERF, Monitor (lock) and Interlocked are allowed: the
-    /// pathfinder's worker searches need them.
+    /// pathfinder's worker searches need them; so is System.Diagnostics.Stopwatch (time budgets).
     /// </summary>
     [TestClass]
     public class CoreConstraintsTests
@@ -49,7 +49,7 @@ namespace Automata.Tests.Core
         {
             string[] banned =
             {
-                @"System\.IO\b", @"System\.Reflection", @"System\.Diagnostics", @"System\.Net", @"System\.Xml", @"System\.Linq",
+                @"System\.IO\b", @"System\.Reflection", @"System\.Diagnostics\.(?!Stopwatch\b)", @"using System\.Diagnostics;", @"System\.Net", @"System\.Xml", @"System\.Linq",
                 @"System\.Threading\.Tasks", @"\bReaderWriterLockSlim\b", @"\bSpinWait\b", @"\bVolatile\b", @"\bThreadStatic\b",
                 @"\bThread\b", @"\bTask\b", @"\bFile\.", @"\bDirectory\.", @"\bConsole\.", @"\bActivator\b", @"\bAssembly\b",
                 @"\bGetType\s*\(", @"\bDateTime\.Now\b", @"\bunsafe\b", @"\bdynamic\b", @"\basync\b", @"\bawait\b",
