@@ -57,15 +57,16 @@ namespace Automata.Tests.Pathfinding
         [TestMethod]
         public void Full_Cell_Measures_Full()
         {
-            BlockShape s = new ShapeMeasurer().Measure(Vector3D.Zero, 2.5, BoxCaster(new BoundingBoxD(new Vector3D(-1), new Vector3D(3.5))));
+            BlockShape s = new ShapeMeasurer().Measure(Vector3D.Zero, 2.5, BoxCaster(new BoundingBoxD(Vector3D.Zero, new Vector3D(2.5))));
             Assert.AreEqual(1, s.Kind);
         }
 
         [TestMethod]
         public void Lower_Half_Slab_Sets_Voxels_It_Touches()
         {
-            // solid where y < 1.25 (half the cell): voxel rows 0, 1 and the half-filled row 2
-            var slab = new BoundingBoxD(new Vector3D(-1, -1, -1), new Vector3D(3.5, 1.25, 3.5));
+            // solid where y < 1.25 (half the cell): voxel rows 0, 1 and the half-filled row 2. The solids end at the
+            // cell's faces: a ray starting inside a solid sees no surface (as in the game), the measurer needs to see them.
+            var slab = new BoundingBoxD(Vector3D.Zero, new Vector3D(2.5, 1.25, 2.5));
             BlockShape s = new ShapeMeasurer().Measure(Vector3D.Zero, 2.5, BoxCaster(slab));
             Assert.AreEqual(2, s.Kind);
             const int N = BlockShape.N;

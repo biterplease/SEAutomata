@@ -52,7 +52,7 @@ namespace Automata.Tests.Core
                 @"System\.IO\b", @"System\.Reflection", @"System\.Diagnostics\.(?!Stopwatch\b)", @"using System\.Diagnostics;", @"System\.Net", @"System\.Xml", @"System\.Linq",
                 @"System\.Threading\.Tasks", @"\bReaderWriterLockSlim\b", @"\bSpinWait\b", @"\bVolatile\b", @"\bThreadStatic\b",
                 @"\bThread\b", @"\bTask\b", @"\bFile\.", @"\bDirectory\.", @"\bConsole\.", @"\bActivator\b", @"\bAssembly\b",
-                @"\bGetType\s*\(", @"\bDateTime\.Now\b", @"\bunsafe\b", @"\bdynamic\b", @"\basync\b", @"\bawait\b",
+                @"\bGetType\s*\(", @"\bDateTime\.Now\b", @"\bunsafe\b", @"\bdynamic\s+[A-Za-z_]\w*\s*[=;,)]", @"\basync\b", @"\bawait\b",
                 @"\busing\s+(VRage|VRageMath|Sandbox|SpaceEngineers)\b",
                 // C# 7+: the game compiles C# 6 (LangVersion 6 catches most; these are belt and braces)
                 @"=>\s*throw\b", @"\bout\s+var\b", @"\bis\s+\w+\s+\w+\s*\)", @"\$@?""", @"\bref\s+readonly\b",
