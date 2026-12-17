@@ -5,7 +5,9 @@
 .DESCRIPTION
   1. Prepares a clean copy in .deploy\Automata, like deploy_steam.ps1 (New-DeployStage): modinfo.sbmi, Automata.ini,
      CREDITS.txt, thumb.png, Data, Models, Textures and Audio; under Data\Scripts only the *.cs files (no CLAUDE.md or
-     other notes), without their comments (and the lines they leave empty).
+     other notes), without their comments (and the lines they leave empty). The measurement code (`#if PERF` blocks,
+     e.g. Pathfinding\RouteStats.cs: RouteStats_*.csv next to Automata.log) is kept, except with -LogLevel Shipped
+     (then the scripts are the published ones).
   2. Sets LogLevel in the prepared Automata.ini (default: every level, Verbose|Info|Debug|Warning|Error); the
      repository's Automata.ini keeps the shipped default.
   3. Deletes the deployed copy (so files removed from the repo don't linger in the game).
@@ -17,7 +19,8 @@
 
 .PARAMETER LogLevel
   The deployed ini's LogLevel: any of Verbose, Info, Debug, Warning, Error, Quiet, separated by | or , (quote it:
-  -LogLevel 'Error|Warning'). Default: all levels. 'Shipped' leaves the ini's own value.
+  -LogLevel 'Error|Warning'). Default: all levels. 'Shipped' leaves the ini's own value, and removes the measurement
+  code like the published mod.
 #>
 [CmdletBinding()]
 param(
@@ -61,23 +64,24 @@ if (-not (Test-Path -LiteralPath (Join-Path $source 'modinfo.sbmi')))
 }
 Write-Step "Deploy started: $source -> $Target"
 
-# 1. Prepared in .deploy\Automata
-New-DeployStage
+# 1. Prepared in .deploy\Automata (the measurement code kept, except for the shipped log level)
+New-DeployStage -KeepPerf:(-not $shippedLevel)
 Write-Step "Prepared in $($script:StageDir)"
 
 # 2. The log level of the prepared ini (the repository's Automata.ini keeps the shipped default)
-$deployedIni = Join-Path $script:StageDir 'Automata.ini'
-if (-not $shippedLevel -and (Test-Path -LiteralPath $deployedIni))
+foreach ($iniName in 'Automata.ini', 'Automata.server.ini')
 {
+    $deployedIni = Join-Path $script:StageDir $iniName
+    if ($shippedLevel -or -not (Test-Path -LiteralPath $deployedIni)) { continue }
     $iniBytes = [System.IO.File]::ReadAllBytes($deployedIni)
     $iniBom = ($iniBytes.Length -ge 3 -and $iniBytes[0] -eq 0xEF -and $iniBytes[1] -eq 0xBB -and $iniBytes[2] -eq 0xBF)
     $iniEncoding = New-Object System.Text.UTF8Encoding($iniBom)
     $iniText = [System.IO.File]::ReadAllText($deployedIni)
     $patched = [System.Text.RegularExpressions.Regex]::Replace($iniText, '(?m)^LogLevel=.*?(\r?)$', ('LogLevel=' + $LogLevel + '$1'))
-    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($iniText, '(?m)^LogLevel=')) { Write-Warning 'LogLevel not found in the deployed Automata.ini: log levels left as shipped' }
+    if (-not [System.Text.RegularExpressions.Regex]::IsMatch($iniText, '(?m)^LogLevel=')) { Write-Warning "LogLevel not found in the deployed ${iniName}: log levels left as shipped" }
     else { [System.IO.File]::WriteAllText($deployedIni, $patched, $iniEncoding) }
-    Write-Step "Deployed ini: LogLevel=$LogLevel (the repository's stays as shipped)"
 }
+if (-not $shippedLevel) { Write-Step "Deployed ini: LogLevel=$LogLevel (the repository's stays as shipped)" }
 
 # 3. The deployed copy goes
 if (Test-Path -LiteralPath $Target)

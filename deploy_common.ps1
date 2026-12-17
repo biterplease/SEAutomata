@@ -8,10 +8,10 @@ $script:StageDir = Join-Path $script:DeployDir $script:ModName   # the folder SE
 $script:ChangelogPath = Join-Path $script:DeployDir 'changelog.txt'
 
 # What ships. Everything else in the mod folder (bin, obj, *.csproj, *.mdk*.ini, ...) is development only.
-$script:ShippedFiles = @('modinfo.sbmi', 'Automata.ini', 'CREDITS.txt', 'thumb.png')
+$script:ShippedFiles = @('modinfo.sbmi', 'Automata.ini', 'Automata.server.ini', 'CREDITS.txt', 'thumb.png')
 $script:ShippedFolders = @('Data', 'Models', 'Textures', 'Audio')
-# Under Data\Scripts only the *.cs files ship (no CLAUDE.md or other notes), without their comments; the rest of Data
-# (definitions, localization) ships whole.
+# Under Data\Scripts only the *.cs files ship (no CLAUDE.md or other notes), without their comments and without the
+# measurement code (`#if PERF` blocks: kept by deploy_local); the rest of Data (definitions, localization) ships whole.
 
 # Removes everything but *.cs from <Root>\Data\Scripts, and the folders that leaves empty. 'Root': a folder holding Data\.
 function Remove-NonScriptFiles {
@@ -28,6 +28,65 @@ function Remove-NonScriptFiles {
     Write-Host ('Not shipped: {0} non-.cs file(s) under Data\Scripts' -f $extra.Count)
 }
 
+# A tool class of tools\<Name>.cs, compiled once per content: under a name with its source's hash (a PowerShell session
+# keeps every type it has loaded, so an edited tool under its own name would run as the old one until the session ends).
+function Get-DeployTool {
+    param([Parameter(Mandatory)][string]$Name)
+
+    $source = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot "tools\$Name.cs"))
+    $sha = [System.Security.Cryptography.SHA1]::Create()
+    $digest = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($source))
+    $typeName = $Name + '_' + (($digest[0..5] | ForEach-Object { $_.ToString('x2') }) -join '')
+    $type = $typeName -as [type]
+    if (-not $type) {
+        Add-Type -TypeDefinition ([regex]::Replace($source, "\b$Name\b", $typeName)) -Language CSharp
+        $type = $typeName -as [type]
+    }
+    return $type
+}
+
+# The measurement code (`#if PERF` ... `#endif` blocks: Pathfinding\RouteStats.cs and its calls) of the *.cs files under
+# <Root>\Data\Scripts (tools\PerfStripper.cs), the core's copies included. -Keep: kept, only the directive lines go
+# (deploy_local); else removed with them (the published mod), and a file left empty goes. Either way the game never sees PERF.
+function Remove-PerfCode {
+    param([Parameter(Mandatory)][string]$Root, [switch]$Keep)
+
+    $scripts = Join-Path $Root 'Data\Scripts'
+    if (-not (Test-Path -LiteralPath $scripts)) { return }
+    $stripper = Get-DeployTool -Name 'PerfStripper'
+    $blocks = 0
+    $removedFiles = 0
+    $files = @(Get-ChildItem -LiteralPath $scripts -Recurse -File -Filter '*.cs')
+    foreach ($file in $files) {
+        $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+        $bom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+        $text = [System.IO.File]::ReadAllText($file.FullName)
+        $result = $stripper::Strip($text, [bool]$Keep)
+        if ($stripper::Error) { throw "PerfStripper: $($file.FullName): $($stripper::Error)" }
+        if ($stripper::Blocks -eq 0) { continue }
+        $blocks += $stripper::Blocks
+        if ($result.Trim().Length -eq 0) {
+            Remove-Item -LiteralPath $file.FullName -Force
+            $removedFiles++
+            continue
+        }
+        [System.IO.File]::WriteAllText($file.FullName, $result, (New-Object System.Text.UTF8Encoding($bom)))
+    }
+    if ($Keep) { Write-Host ('Measurement code kept: {0} #if PERF block(s)' -f $blocks) }
+    else { Write-Host ('Measurement code removed: {0} #if PERF block(s), {1} file(s) left empty deleted' -f $blocks, $removedFiles) }
+}
+
+# Throws when a staged script still has a PERF directive (the published mod must not carry the measurement code)
+function Assert-NoPerfCode {
+    param([Parameter(Mandatory)][string]$Root)
+
+    $scripts = Join-Path $Root 'Data\Scripts'
+    if (-not (Test-Path -LiteralPath $scripts)) { return }
+    $left = @(Get-ChildItem -LiteralPath $scripts -Recurse -File -Filter '*.cs' |
+        Select-String -Pattern '^\s*#\s*(if|elif)\b.*\bPERF\b' -List)
+    if ($left.Count -gt 0) { throw ('Measurement code left in the staged scripts: ' + (($left | ForEach-Object { $_.Path }) -join ', ')) }
+}
+
 # Removes the comments from the *.cs files under <Root>\Data\Scripts (tools\CommentStripper.cs: strings and char
 # literals kept; lines left empty by a removed comment go, so the game's compile errors no longer point at the
 # repository's line numbers).
@@ -36,9 +95,7 @@ function Remove-CodeComments {
 
     $scripts = Join-Path $Root 'Data\Scripts'
     if (-not (Test-Path -LiteralPath $scripts)) { return }
-    if (-not ('CommentStripper' -as [type])) {
-        Add-Type -Path (Join-Path $PSScriptRoot 'tools\CommentStripper.cs')
-    }
+    $stripper = Get-DeployTool -Name 'CommentStripper'
     $before = 0L
     $after = 0L
     $files = @(Get-ChildItem -LiteralPath $scripts -Recurse -File -Filter '*.cs')
@@ -46,7 +103,7 @@ function Remove-CodeComments {
         $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
         $bom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
         $text = [System.IO.File]::ReadAllText($file.FullName)
-        $stripped = [CommentStripper]::Strip($text)
+        $stripped = $stripper::Strip($text)
         [System.IO.File]::WriteAllText($file.FullName, $stripped, (New-Object System.Text.UTF8Encoding($bom)))
         $before += $bytes.Length
         $after += (Get-Item -LiteralPath $file.FullName).Length
@@ -176,7 +233,8 @@ function Write-DeployChangelogFile {
 }
 
 # A clean copy of the shipped files under .deploy\Automata (deploy_steam, deploy_modio push it, deploy_local copies it to
-# the game): never bin, obj, the csproj or the local ini files; the scripts without comments.
+# the game): never bin, obj, the csproj or the local ini files; the scripts without comments, and without the
+# measurement code unless -KeepPerf (deploy_local).
 # The core (src\Automata): its sources go in with the mod's scripts, under Data\Scripts\Automata\Core. Without its
 # own math / collections (Geometry, Collections, Threading): in the game it compiles against VRageMath (no AUTOMATA_CORE).
 function Copy-CoreScripts {
@@ -197,6 +255,8 @@ function Copy-CoreScripts {
 }
 
 function New-DeployStage {
+    param([switch]$KeepPerf)
+
     if (Test-Path -LiteralPath $script:StageDir) {
         Remove-Item -LiteralPath $script:StageDir -Recurse -Force
     }
@@ -216,6 +276,7 @@ function New-DeployStage {
     }
     Copy-CoreScripts
     Remove-NonScriptFiles -Root $script:StageDir
+    Remove-PerfCode -Root $script:StageDir -Keep:$KeepPerf
     Remove-CodeComments -Root $script:StageDir
 
     $files = @(Get-ChildItem -LiteralPath $script:StageDir -Recurse -File)
@@ -298,8 +359,9 @@ function Invoke-ModDeploy {
     }
 
     try {
-        # Staged after the bump, so the pushed modinfo.sbmi carries the new version
-        New-DeployStage
+        # Staged after the bump, so the pushed modinfo.sbmi carries the new version; never with the measurement code
+        New-DeployStage -KeepPerf:$false
+        Assert-NoPerfCode -Root $script:StageDir
 
         $toolArgs = @(
             'push',
