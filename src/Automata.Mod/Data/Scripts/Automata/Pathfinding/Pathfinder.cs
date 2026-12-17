@@ -37,7 +37,9 @@ namespace Automata.Pathfinding
             World = new GameWorld(Scene);
             var pm = new PathfindingManager(config, Scene, World);
             PathfindingManager.Instance = pm;
+#if PERF
             RouteStats.Storage = World;
+#endif
             bool server = World.IsServer;
             if (server)
             {
@@ -111,7 +113,9 @@ namespace Automata.Pathfinding
             if (pm != null) pm.Unload();
             if (Scene != null) Scene.Clear();
             PathfindingManager.Instance = null;
+#if PERF
             RouteStats.Storage = null;
+#endif
             Scene = null;
             World = null;
             Lanes = null;
